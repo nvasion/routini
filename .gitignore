@@ -45,3 +45,6 @@ server/data/
 # Local secrets (docker compose)
 .env
 .env.local
+
+# graphify knowledge graph (local only)
+graphify-out/
