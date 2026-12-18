@@ -92,7 +92,7 @@ describe('policy settings', () => {
   it('is read-only for members', async () => {
     mockFetch(
       baseRoutes({
-        'GET /api/orgs/acme': () => ({ org: { id: 'o1', slug: 'acme', name: 'Acme', plan: 'free', role: 'member', createdAt: '', limits: { maxConcurrentRuns: 2, maxRunningEnvironments: 1, agentMinutesPerDay: null, dailyBudgetUsd: null } } }),
+        'GET /api/orgs/acme': () => ({ org: { id: 'o1', slug: 'acme', name: 'Acme', plan: 'free', role: 'member', createdAt: '', limits: { maxConcurrentRuns: 2, maxRunningEnvironments: 1, agentMinutesPerDay: null, dailyBudgetUsd: null, keepSucceededRunsDays: 7, keepFailedRunsDays: 90 } } }),
         'GET /api/orgs/acme/policy': () => ({ policy: POLICY, brokerEnabled: true }),
       }),
     )

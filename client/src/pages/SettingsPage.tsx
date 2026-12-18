@@ -110,6 +110,7 @@ function General() {
   }, [o])
   if (!o) return null
   const num = (v: string) => (v.trim() === '' ? null : Number(v))
+  const days = (n: number) => `${n} day${n === 1 ? '' : 's'}`
 
   return (
     <form
@@ -137,6 +138,9 @@ function General() {
             {(id) => <input id={id} className="input" inputMode="decimal" value={budget} onChange={(e) => setBudget(e.target.value)} />}
           </Field>
         </div>
+        <p className="muted" style={{ margin: 0 }}>
+          {`Run history: successful and canceled runs are kept ${days(o.limits.keepSucceededRunsDays)}, failed runs ${days(o.limits.keepFailedRunsDays)}.`}
+        </p>
         {org.can('admin') && (
           <button type="submit" className="btn primary" style={{ alignSelf: 'flex-start' }}>
             Save
