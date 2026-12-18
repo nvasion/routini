@@ -1,11 +1,15 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { IntegrationIcon } from '../components/IntegrationIcon'
 import { ErrorBanner, Field, Modal } from '../components/ui'
+import { GuidePanel } from '../guides/Guide'
+import { getGuide } from '../guides/guides'
 import { api } from '../lib/api'
 import { relativeTime } from '../lib/format'
 import { useApi } from '../lib/hooks'
 import type { AgentId, Integration } from '../lib/types'
 import { useOrg } from '../shell/OrgContext'
+import { integrationTemplateId } from './integrationTemplates'
 import { McpServers } from './McpServers'
 
 const AGENTS: Array<[AgentId, string]> = [
@@ -29,6 +33,15 @@ export function IntegrationsPage() {
   const org = useOrg()
   const list = useApi<{ integrations: Integration[] }>(org.api('/integrations'))
   const [open, setOpen] = useState<Integration | null>(null)
+  const [searchParams, setSearchParams] = useSearchParams()
+
+  // ?open=jira: the job editor links here with the integration a step needs.
+  const wanted = searchParams.get('open')
+  useEffect(() => {
+    if (!wanted || !list.data) return
+    setOpen(list.data.integrations.find((i) => i.id === wanted) ?? null)
+    setSearchParams({}, { replace: true })
+  }, [wanted, list.data, setSearchParams])
 
   const replace = (i: Integration) => {
     list.setData((prev) => (prev ? { integrations: prev.integrations.map((x) => (x.id === i.id ? i : x)) } : prev))
@@ -40,7 +53,10 @@ export function IntegrationsPage() {
       <div className="page-head">
         <h1 className="page-title">Integrations</h1>
       </div>
-      <p className="lead">Connected tools are available to agents whose scope allows them. Secrets are stored encrypted and never shown again.</p>
+      <p className="lead">
+        Connect a tool once, then use it in job steps, the backlog and agents. Open one to connect it: each has a setup guide. Secrets are stored encrypted and never shown
+        again.
+      </p>
       <ErrorBanner error={list.error} />
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 12 }}>
         {list.data?.integrations.map((i) => (
@@ -73,6 +89,8 @@ function IntegrationModal({ integration: i, onClose, onChange, canEdit }: { inte
   const [error, setError] = useState<string | null>(null)
   const [note, setNote] = useState<string | null>(null)
   const connected = i.status !== 'not_connected'
+  const guide = getGuide(i.id)
+  const [showGuide, setShowGuide] = useState(false)
 
   // Coming-soon integrations are never connectable: show only the description
   // and setup link, no form. Keep this after all hooks above (hooks must run
@@ -118,9 +136,16 @@ function IntegrationModal({ integration: i, onClose, onChange, canEdit }: { inte
   return (
     <Modal title={i.name} onClose={onClose}>
       <p className="lead">{i.description}</p>
-      <a href={i.setupUrl} target="_blank" rel="noreferrer">
-        {i.setupLabel} ↗
-      </a>
+      <div className="inline">
+        {guide && (
+          <button type="button" className="btn" aria-expanded={showGuide} onClick={() => setShowGuide((v) => !v)}>
+            Setup guide
+          </button>
+        )}
+        <a href={i.setupUrl} target="_blank" rel="noreferrer">
+          {i.setupLabel} ↗
+        </a>
+      </div>
       <form className="stack" onSubmit={save}>
         <fieldset disabled={!canEdit || busy} style={{ border: 0, padding: 0, margin: 0 }} className="stack">
           {i.fields.map((f) => (
@@ -139,7 +164,7 @@ function IntegrationModal({ integration: i, onClose, onChange, canEdit }: { inte
             </Field>
           ))}
           {i.serverOnly ? (
-            <span className="hint">Used by Routini itself (Factory steps in jobs); never handed to agents.</span>
+            <span className="hint">Used by Routini itself in job steps; never handed to agents.</span>
           ) : (
             <div className="field">
               <span className="field-label">Agents that may use it</span>
@@ -202,6 +227,7 @@ function IntegrationModal({ integration: i, onClose, onChange, canEdit }: { inte
       {note && <div className="banner info">{note}</div>}
       <ErrorBanner error={error} />
       {!canEdit && <span className="muted">Only admins can change integrations.</span>}
+      {guide && showGuide && <GuidePanel guide={guide} onClose={() => setShowGuide(false)} templateHref={org.can('member') ? org.path(`/jobs/new?template=${integrationTemplateId(i.id)}`) : undefined} />}
     </Modal>
   )
 }

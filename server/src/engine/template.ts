@@ -8,6 +8,7 @@
 //               Shell expansion of a variable is never re-parsed, so a label
 //               like `x; rm -rf /` stays one argument, quoted or not.
 //   URLs      → percent-encoded.
+//   Slack     → &, < and > escaped, so a value can't ping a channel or forge a link.
 //   elsewhere → as is (prompts, messages, bodies, headers).
 // Unknown paths render as an empty string.
 //
@@ -75,10 +76,13 @@ export async function fillCredentials(s: string, resolve: (key: string) => Promi
   return { value: s.replace(PLACEHOLDER, (_, path: string) => values.get(path.slice(CREDENTIALS.length)) ?? '') }
 }
 
-export function renderText(s: string, data: TemplateData, mode: 'raw' | 'url' = 'raw'): string {
+/** Slack's own rule for text that isn't markup (docs.slack.dev/messaging/formatting-message-text). */
+const escapeSlack = (v: string) => v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+
+export function renderText(s: string, data: TemplateData, mode: 'raw' | 'url' | 'slack' = 'raw'): string {
   return s.replace(PLACEHOLDER, (_, path: string) => {
     const v = lookup(data, path)
-    return mode === 'url' ? encodeURIComponent(v) : v
+    return mode === 'url' ? encodeURIComponent(v) : mode === 'slack' ? escapeSlack(v) : v
   })
 }
 
@@ -141,6 +145,8 @@ export function renderStep(step: Step, data: TemplateData): Step {
         if (c.query === undefined) return step
         return { ...step, config: { ...c, query: renderText(c.query, data) } }
       }
+      if (c.type === 'jira') return { ...step, config: { ...c, jql: renderText(c.jql, data) } }
+      if (c.type === 'slack') return { ...step, config: { ...c, message: renderText(c.message, data, 'slack') } }
       if (c.type === 'teams') {
         return { ...step, config: { ...c, message: renderText(c.message, data), title: c.title === undefined ? undefined : renderText(c.title, data) } }
       }

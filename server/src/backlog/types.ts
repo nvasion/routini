@@ -20,6 +20,8 @@ export interface StatusMapping {
 /** One item as a source reports it. */
 export interface SourceItem {
   externalId: string
+  /** What people call it, when that isn't the externalId (Linear: ENG-123). */
+  key?: string
   title: string
   body: string
   url: string | null
@@ -47,6 +49,19 @@ export interface AdapterCtx {
   signal?: AbortSignal
 }
 
+/** The most pages a read with a `limit` takes, so a filter that keeps rejecting items can't page forever. */
+export const MAX_PAGES = 20
+
+/** Narrows a read. The backlog reads everything; the work item actions (engine/trackers.ts) don't. */
+export interface FetchOptions {
+  /** Stop after this many kept items. Default and maximum: 500. */
+  limit?: number
+  /** Items it rejects don't count towards the limit. */
+  keep?: (item: SourceItem) => boolean
+  /** GitHub Issues: ask for open issues only. */
+  openOnly?: boolean
+}
+
 export interface StatusWrite {
   value: string
   comment?: string
@@ -58,6 +73,6 @@ export interface SourceAdapter<C = unknown> {
   /** Validates a source's config; throws SpecError naming the exact field. */
   parseConfig(raw: unknown): C
   /** At most 500 items. */
-  fetch(ctx: AdapterCtx, cfg: C): Promise<SourceItem[]>
+  fetch(ctx: AdapterCtx, cfg: C, opts?: FetchOptions): Promise<SourceItem[]>
   write(ctx: AdapterCtx, cfg: C, item: { externalId: string; title: string; url: string | null }, w: StatusWrite): Promise<void>
 }

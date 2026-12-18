@@ -1,7 +1,7 @@
 // Job editor form model ⇄ API payload. Pure; see jobForm.test.ts.
 // The server validates everything again; this catches the obvious early.
 
-import type { AgentConfig, AgentId, AgentReturnField, Host, Job, Step, StepCondition, StepKind, When } from '../lib/types'
+import type { ActionType, AgentConfig, AgentId, AgentReturnField, Host, Job, Step, StepCondition, StepKind, When } from '../lib/types'
 
 /** One row of an agent step's "Returns" list editor. `choicesText` is comma separated; a choice that needs an integration is written `value:integrationId` (e.g. `factory-task:factory`). */
 export interface ReturnFieldForm {
@@ -32,7 +32,7 @@ export interface StepForm {
   /** On a backlog run, moves the item to this state when the step starts. '' means no change. */
   stage: '' | 'planning' | 'building' | 'finishing'
   // action
-  actionType: 'http' | 'ssh' | 'imap' | 'factory' | 'azure-boards' | 'teams'
+  actionType: ActionType
   url: string
   method: string
   expectStatus: string
@@ -68,6 +68,21 @@ export interface StepForm {
   // teams
   teamsTitle: string
   teamsMessage: string
+  // jira / linear / github-issues / monday
+  jiraJql: string
+  linearTeamKey: string
+  issuesRepoUrl: string
+  mondayBoardId: string
+  mondayStatusColumnId: string
+  mondayGroupId: string
+  /** Comma separated (linear, github-issues). */
+  trackerLabels: string
+  /** Comma separated (linear, github-issues, monday). */
+  trackerStates: string
+  trackerLimit: string
+  // slack
+  slackChannel: string
+  slackMessage: string
   // agent
   agent: AgentId
   prompt: string
@@ -276,6 +291,17 @@ export function emptyStep(kind: StepKind, index: number): StepForm {
     boardsLimit: '',
     teamsTitle: '',
     teamsMessage: '',
+    jiraJql: '',
+    linearTeamKey: '',
+    issuesRepoUrl: '',
+    mondayBoardId: '',
+    mondayStatusColumnId: '',
+    mondayGroupId: '',
+    trackerLabels: '',
+    trackerStates: '',
+    trackerLimit: '',
+    slackChannel: '',
+    slackMessage: '',
     agent: 'claude',
     prompt: '',
     repoUrl: '',
@@ -453,6 +479,18 @@ function fromStep(s: Step, i: number): StepForm {
       Object.assign(f, { boardsProject: c.project, boardsQuery: c.query ?? '', boardsLimit: c.limit ? String(c.limit) : '' })
     } else if (c.type === 'teams') {
       Object.assign(f, { teamsTitle: c.title ?? '', teamsMessage: c.message })
+    } else if (c.type === 'slack') {
+      Object.assign(f, { slackChannel: c.channel, slackMessage: c.message })
+    } else if (c.type === 'jira' || c.type === 'linear' || c.type === 'github-issues' || c.type === 'monday') {
+      Object.assign(f, {
+        trackerLimit: c.limit ? String(c.limit) : '',
+        trackerLabels: 'labels' in c ? (c.labels ?? []).join(', ') : '',
+        trackerStates: 'states' in c ? (c.states ?? []).join(', ') : '',
+      })
+      if (c.type === 'jira') f.jiraJql = c.jql
+      else if (c.type === 'linear') f.linearTeamKey = c.teamKey
+      else if (c.type === 'github-issues') f.issuesRepoUrl = c.repoUrl
+      else Object.assign(f, { mondayBoardId: c.boardId, mondayStatusColumnId: c.statusColumnId, mondayGroupId: c.groupId ?? '' })
     } else if (c.type === 'imap') {
       Object.assign(f, { imapHost: c.host, imapPort: c.port ? String(c.port) : '', imapUser: c.username, imapCredential: c.credentialKey, mailbox: c.mailbox ?? '', search: c.search ?? '' })
     }
@@ -698,6 +736,12 @@ export function toPayload(form: JobForm): PayloadResult {
         const cfg: Record<string, unknown> = { type: 'teams', message: s.teamsMessage }
         if (s.teamsTitle.trim()) cfg['title'] = s.teamsTitle.trim()
         base['config'] = cfg
+      } else if (s.actionType === 'slack') {
+        if (!s.slackChannel.trim()) errors.push(`${label}: enter the Slack channel.`)
+        if (!s.slackMessage.trim()) errors.push(`${label}: enter the message to post.`)
+        base['config'] = { type: 'slack', channel: s.slackChannel.trim(), message: s.slackMessage }
+      } else if (s.actionType === 'jira' || s.actionType === 'linear' || s.actionType === 'github-issues' || s.actionType === 'monday') {
+        base['config'] = trackerConfig(s, label, errors)
       } else if (s.actionType === 'imap') {
         if (!s.imapHost.trim() || !s.imapUser.trim() || !s.imapCredential.trim()) errors.push(`${label}: IMAP needs host, username and a credential.`)
         const cfg: Record<string, unknown> = { type: 'imap', host: s.imapHost.trim(), username: s.imapUser.trim(), credentialKey: s.imapCredential.trim() }
@@ -773,6 +817,39 @@ const list = (s: string) =>
     .split(',')
     .map((x) => x.trim())
     .filter(Boolean)
+
+/** A work item step's config from the form. */
+function trackerConfig(s: StepForm, label: string, errors: string[]): Record<string, unknown> {
+  const cfg: Record<string, unknown> = { type: s.actionType }
+  if (s.actionType === 'jira') {
+    if (!s.jiraJql.trim()) errors.push(`${label}: enter the JQL query.`)
+    cfg['jql'] = s.jiraJql.trim()
+  } else if (s.actionType === 'linear') {
+    const key = s.linearTeamKey.trim().toUpperCase()
+    if (!/^[A-Z][A-Z0-9]{0,9}$/.test(key)) errors.push(`${label}: enter the Linear team key, such as ENG.`)
+    cfg['teamKey'] = key
+  } else if (s.actionType === 'github-issues') {
+    if (!/^https:\/\/github\.com\/[^/\s]+\/[^/\s]+\/?$/.test(s.issuesRepoUrl.trim())) errors.push(`${label}: enter the repository as https://github.com/<owner>/<repo>.`)
+    cfg['repoUrl'] = s.issuesRepoUrl.trim()
+  } else {
+    if (!/^[0-9]+$/.test(s.mondayBoardId.trim())) errors.push(`${label}: enter the board id, the number in the board's address.`)
+    if (!s.mondayStatusColumnId.trim()) errors.push(`${label}: enter the status column id.`)
+    cfg['boardId'] = s.mondayBoardId.trim()
+    cfg['statusColumnId'] = s.mondayStatusColumnId.trim()
+    if (s.mondayGroupId.trim()) cfg['groupId'] = s.mondayGroupId.trim()
+  }
+  // Only what the chosen tracker takes: switching types keeps the other fields' text in the form.
+  const labels = list(s.trackerLabels)
+  if (labels.length && (s.actionType === 'linear' || s.actionType === 'github-issues')) cfg['labels'] = labels
+  const states = list(s.trackerStates)
+  if (states.length && s.actionType !== 'jira') cfg['states'] = states
+  if (s.trackerLimit.trim()) {
+    const n = Number(s.trackerLimit)
+    if (!Number.isInteger(n) || n < 1 || n > 200) errors.push(`${label}: limit must be a whole number from 1 to 200.`)
+    else cfg['limit'] = n
+  }
+  return cfg
+}
 
 /** The alert trigger's match from the form; blank fields match anything. */
 export function alertMatch(form: JobForm, errors: string[]): Record<string, unknown> {

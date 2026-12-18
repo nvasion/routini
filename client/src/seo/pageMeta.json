@@ -28,6 +28,125 @@
       "changefreq": "monthly",
       "priority": 0.8
     },
+    "/docs/integrations": {
+      "title": "Integrations - how to connect your tools to Routini",
+      "description": "Setup guides for every tool Routini connects to, from Jira and Slack to GitHub and Datadog: where to get the token, what to allow, and a job to try.",
+      "index": true,
+      "changefreq": "monthly",
+      "priority": 0.7
+    },
+    "/docs/integrations/jira": {
+      "title": "Connect Jira to Routini - setup guide",
+      "description": "Create an Atlassian API token, connect Jira Cloud to Routini, and post the issues a JQL query finds to Slack every morning.",
+      "index": true,
+      "changefreq": "monthly",
+      "priority": 0.6
+    },
+    "/docs/integrations/linear": {
+      "title": "Connect Linear to Routini - setup guide",
+      "description": "Create a Linear API key with the right permissions, then read a team’s issues by label and status in a scheduled Routini job.",
+      "index": true,
+      "changefreq": "monthly",
+      "priority": 0.6
+    },
+    "/docs/integrations/monday": {
+      "title": "Connect monday.com to Routini - setup guide",
+      "description": "Find your monday.com API token, board id and status column id, then read a board’s items in a Routini job or sync it as a backlog.",
+      "index": true,
+      "changefreq": "monthly",
+      "priority": 0.6
+    },
+    "/docs/integrations/azure-devops": {
+      "title": "Connect Azure DevOps to Routini - setup guide",
+      "description": "Create a personal access token for Azure DevOps, then read Azure Boards work items in a job with the default query or your own WIQL.",
+      "index": true,
+      "changefreq": "monthly",
+      "priority": 0.6
+    },
+    "/docs/integrations/slack": {
+      "title": "Connect Slack to Routini - setup guide",
+      "description": "Create a Slack app with chat:write, install it, invite it to a channel, and post job results and failed health checks from Routini.",
+      "index": true,
+      "changefreq": "monthly",
+      "priority": 0.6
+    },
+    "/docs/integrations/teams": {
+      "title": "Connect Microsoft Teams to Routini - setup guide",
+      "description": "Make a Workflows webhook for a Teams channel and post messages to it from a Routini job, such as when a health check fails.",
+      "index": true,
+      "changefreq": "monthly",
+      "priority": 0.6
+    },
+    "/docs/integrations/github": {
+      "title": "Connect GitHub to Routini - setup guide",
+      "description": "Create a fine-grained GitHub token so agents can open pull requests and jobs can read issues, with only the permissions each needs.",
+      "index": true,
+      "changefreq": "monthly",
+      "priority": 0.6
+    },
+    "/docs/integrations/gitlab": {
+      "title": "Connect GitLab to Routini - setup guide",
+      "description": "Create a GitLab access token with the right scopes so agents can work on projects and merge requests, on gitlab.com or your instance.",
+      "index": true,
+      "changefreq": "monthly",
+      "priority": 0.6
+    },
+    "/docs/integrations/factory": {
+      "title": "Connect Factory to Routini - setup guide",
+      "description": "Add a Factory API key to Routini, then hand bigger builds to Factory from a job step and wait for the result.",
+      "index": true,
+      "changefreq": "monthly",
+      "priority": 0.6
+    },
+    "/docs/integrations/sentry": {
+      "title": "Connect Sentry to Routini - setup guide",
+      "description": "Create a read-only Sentry token so agents can read the error and stack trace behind a failure while they look for a fix.",
+      "index": true,
+      "changefreq": "monthly",
+      "priority": 0.6
+    },
+    "/docs/integrations/pagerduty": {
+      "title": "Connect PagerDuty to Routini - setup guide",
+      "description": "Create a PagerDuty REST API key so agents can see incidents and who is on call, and update incidents from a runbook.",
+      "index": true,
+      "changefreq": "monthly",
+      "priority": 0.6
+    },
+    "/docs/integrations/datadog": {
+      "title": "Connect Datadog to Routini - setup guide",
+      "description": "Find your Datadog site, create an API key and an application key, and let agents read metrics, logs and monitors.",
+      "index": true,
+      "changefreq": "monthly",
+      "priority": 0.6
+    },
+    "/docs/integrations/cloudflare": {
+      "title": "Connect Cloudflare to Routini - setup guide",
+      "description": "Create a Cloudflare API token limited to the zones you choose, so agents can inspect DNS, purge the cache and work with Workers.",
+      "index": true,
+      "changefreq": "monthly",
+      "priority": 0.6
+    },
+    "/docs/integrations/digitalocean": {
+      "title": "Connect DigitalOcean to Routini - setup guide",
+      "description": "Create a DigitalOcean token with the scopes agents need to look at or manage droplets, apps, databases and DNS.",
+      "index": true,
+      "changefreq": "monthly",
+      "priority": 0.6
+    },
+    "/docs/integrations/notion": {
+      "title": "Connect Notion to Routini - setup guide",
+      "description": "Create a Notion connection, copy its token, and share the pages that agents may read and update from Routini.",
+      "index": true,
+      "changefreq": "monthly",
+      "priority": 0.6
+    },
+    "/docs/integrations/hubspot": {
+      "title": "Connect HubSpot to Routini - setup guide",
+      "description": "Create a HubSpot service key, which replaces private apps, so agents can look up contacts, companies and deals.",
+      "index": true,
+      "changefreq": "monthly",
+      "priority": 0.6
+    },
     "/privacy": {
       "title": "Privacy policy - Routini",
       "description": "What Routini stores about you and your org, why it keeps it, how long it keeps it, and how to export or delete it.",

@@ -6,7 +6,8 @@ import { ErrorBanner, Field, Icon } from '../components/ui'
 import { api } from '../lib/api'
 import { relativeTime } from '../lib/format'
 import { useApi } from '../lib/hooks'
-import type { OrgPolicy, PolicyEffect, PolicyMatch, PolicyRule } from '../lib/types'
+import { ACTION_GROUPS } from '../lib/actions'
+import type { ActionType, OrgPolicy, PolicyEffect, PolicyMatch, PolicyRule } from '../lib/types'
 import { useOrg } from '../shell/OrgContext'
 
 type ListKey = 'hostTags' | 'hostGroups' | 'repoHosts'
@@ -271,14 +272,7 @@ function RuleCard(props: {
         <>
           <Checks
             label="Action types"
-            options={[
-              ['http', 'HTTP'],
-              ['ssh', 'Commands on hosts'],
-              ['imap', 'IMAP'],
-              ['factory', 'Factory'],
-              ['azure-boards', 'Azure Boards'],
-              ['teams', 'Teams'],
-            ]}
+            options={ACTION_GROUPS.flatMap((g) => g.actions.map((a): [ActionType, string] => [a.type, a.type === 'ssh' ? 'Commands on hosts' : a.label]))}
             value={m.actionTypes}
             onChange={(v) => setMatch({ actionTypes: v })}
           />

@@ -11,7 +11,7 @@
 
 import { SpecError } from '../engine/spec.js'
 import { isSsrfSafeHostname, resolvedIpIsSsrfSafe } from '../utils/network.js'
-import type { AdapterCtx, SourceAdapter, SourceItem, StatusWrite } from './types.js'
+import { MAX_PAGES, type AdapterCtx, type FetchOptions, type SourceAdapter, type SourceItem, type StatusWrite } from './types.js'
 
 const JIRA_API_VERSION = '3'
 const JIRA_PAGE_SIZE = 100
@@ -155,7 +155,8 @@ function isSuccess(status: number): boolean {
 
 // ── Fetch ────────────────────────────────────────────────────────────────────
 
-async function fetchJiraItems(ctx: AdapterCtx, cfg: JiraConfig): Promise<SourceItem[]> {
+async function fetchJiraItems(ctx: AdapterCtx, cfg: JiraConfig, opts: FetchOptions = {}): Promise<SourceItem[]> {
+  const limit = Math.min(opts.limit ?? MAX_ITEMS, MAX_ITEMS)
   const creds = await ctx.credentials('jira')
   const siteUrl = await validateJiraSiteUrl(creds['siteUrl'] ?? '', ctx.allowPrivateHosts)
   const basicAuth = jiraBasicAuth(creds)
@@ -163,9 +164,10 @@ async function fetchJiraItems(ctx: AdapterCtx, cfg: JiraConfig): Promise<SourceI
   const fields = ['summary', 'description', 'status', 'labels', ...(cfg.repoField ? [cfg.repoField] : [])]
   const items: SourceItem[] = []
   let nextPageToken: string | undefined
+  let pages = 0
 
   do {
-    const params = new URLSearchParams({ jql: cfg.jql, fields: fields.join(','), maxResults: String(JIRA_PAGE_SIZE) })
+    const params = new URLSearchParams({ jql: cfg.jql, fields: fields.join(','), maxResults: String(opts.keep ? JIRA_PAGE_SIZE : Math.min(JIRA_PAGE_SIZE, limit)) })
     if (nextPageToken) params.set('nextPageToken', nextPageToken)
     const url = new URL(`/rest/api/${JIRA_API_VERSION}/search/jql?${params.toString()}`, siteUrl).toString()
 
@@ -175,7 +177,7 @@ async function fetchJiraItems(ctx: AdapterCtx, cfg: JiraConfig): Promise<SourceI
 
     const issues = Array.isArray(json['issues']) ? json['issues'] : []
     for (const raw of issues) {
-      if (items.length >= MAX_ITEMS) break
+      if (items.length >= limit) break
       if (!isObj(raw)) continue
       const issueFields = isObj(raw['fields']) ? raw['fields'] : {}
       const key = typeof raw['key'] === 'string' ? raw['key'] : ''
@@ -184,7 +186,7 @@ async function fetchJiraItems(ctx: AdapterCtx, cfg: JiraConfig): Promise<SourceI
       const repoFieldValue = cfg.repoField ? issueFields[cfg.repoField] : undefined
       const labelsRaw = issueFields['labels']
 
-      items.push({
+      const item: SourceItem = {
         externalId: key,
         title: typeof issueFields['summary'] === 'string' ? issueFields['summary'] : '',
         body: flattenAdf(issueFields['description']),
@@ -193,12 +195,13 @@ async function fetchJiraItems(ctx: AdapterCtx, cfg: JiraConfig): Promise<SourceI
         labels: Array.isArray(labelsRaw) ? labelsRaw.filter((l): l is string => typeof l === 'string') : [],
         repoUrl: typeof repoFieldValue === 'string' ? repoFieldValue : null,
         position: items.length,
-      })
+      }
+      if (!opts.keep || opts.keep(item)) items.push(item)
     }
 
     nextPageToken = typeof json['nextPageToken'] === 'string' ? json['nextPageToken'] : undefined
     if (issues.length === 0) break
-  } while (nextPageToken && items.length < MAX_ITEMS)
+  } while (nextPageToken && items.length < limit && (++pages < MAX_PAGES || opts.limit === undefined))
 
   return items
 }

@@ -17,6 +17,7 @@ import { FleetPage } from './pages/FleetPage'
 import { IncidentPage, IncidentsPage } from './pages/IncidentsPage'
 import { LandingPage } from './pages/public/LandingPage'
 import { HowItWorksPage } from './pages/public/HowItWorksPage'
+import { IntegrationGuidePage, IntegrationsIndexPage } from './pages/public/IntegrationDocsPage'
 import { PricingPage } from './pages/public/PricingPage'
 import { PrivacyPage, TermsPage } from './pages/public/LegalPage'
 import { NotFoundPage } from './pages/public/NotFoundPage'
@@ -64,6 +65,9 @@ export function AppRoutes() {
       <Route path="/reset-password" element={<ResetPasswordPage />} />
       <Route path="/verify-email" element={<VerifyEmailPage />} />
       <Route path="/how-it-works" element={<HowItWorksPage />} />
+      <Route path="/docs" element={<Navigate to="/docs/integrations" replace />} />
+      <Route path="/docs/integrations" element={<IntegrationsIndexPage />} />
+      <Route path="/docs/integrations/:id" element={<IntegrationGuidePage />} />
       <Route path="/pricing" element={<PricingPage />} />
       <Route path="/privacy" element={<PrivacyPage />} />
       <Route path="/terms" element={<TermsPage />} />

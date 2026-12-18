@@ -215,6 +215,11 @@ function stepSummary(spec: Step | undefined, hostNames: Map<string, string>): st
     if (c.type === 'factory') return c.operation === 'prd' ? `factory: execute PRD ${c.prdId}` : `factory: orchestrate ${c.projectId} · ${c.runtime ?? 'claude-code'}${c.model ? ` · ${c.model}` : ''}`
     if (c.type === 'azure-boards') return `azure boards: ${c.project}${c.limit ? ` · limit ${c.limit}` : ''}`
     if (c.type === 'teams') return `teams: ${c.title ? c.title + ' · ' : ''}${c.message}`
+    if (c.type === 'slack') return `slack ${c.channel}: ${c.message}`
+    if (c.type === 'jira') return `jira: ${c.jql}`
+    if (c.type === 'linear') return `linear: team ${c.teamKey}`
+    if (c.type === 'github-issues') return `github issues: ${c.repoUrl.replace('https://github.com/', '')}`
+    if (c.type === 'monday') return `monday.com: board ${c.boardId}`
     return `imap: ${c.username}@${c.host}`
   }
   if (spec.kind === 'agent') {

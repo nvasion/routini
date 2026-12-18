@@ -201,6 +201,20 @@ describe('githubIssuesAdapter.fetch', () => {
     expect(calls).toHaveLength(5)
   })
 
+  it('reads past any number of pull requests for a backlog, but stops after 20 pages for a job step', async () => {
+    const prPage = { status: 200, json: Array.from({ length: 100 }, (_, i) => issue(i + 1, { pull_request: {} })) }
+    const responses = [...Array.from({ length: 25 }, () => prPage), { status: 200, json: [issue(9001)] }]
+
+    const backlog = fakeFetch(responses)
+    const items = await githubIssuesAdapter.fetch(ctxWith(backlog.fetch), cfg())
+    expect(items.map((i) => i.externalId)).toEqual(['9001'])
+    expect(backlog.calls).toHaveLength(26)
+
+    const step = fakeFetch(responses)
+    expect(await githubIssuesAdapter.fetch(ctxWith(step.fetch), cfg(), { limit: 50 })).toEqual([])
+    expect(step.calls).toHaveLength(20)
+  })
+
   it('surfaces a tracker error without leaking the token', async () => {
     const { fetch } = fakeFetch([{ status: 404, json: { message: 'Not Found' } }])
     const ctx = ctxWith(fetch, 'super-secret-token')
