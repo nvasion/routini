@@ -42,6 +42,8 @@ services:
       DATABASE_URL: "postgres://routini:${POSTGRES_PASSWORD:-routini}@postgres:5432/routini"
       ROUTINI_MODE: "${ROUTINI_MODE:-selfhost}"
       ROUTINI_SIGNUP: "${ROUTINI_SIGNUP:-first-user-only}"
+      ROUTINI_KEEP_SUCCEEDED_RUNS_DAYS: "${ROUTINI_KEEP_SUCCEEDED_RUNS_DAYS:-}"
+      ROUTINI_KEEP_FAILED_RUNS_DAYS: "${ROUTINI_KEEP_FAILED_RUNS_DAYS:-}"
       CLIENT_URL: "${CLIENT_URL:-http://localhost}"
       # Where runners, monitoring tools and MCP clients reach this server (default CLIENT_URL),
       # and where agent containers reach it for Routini's own tools (default: the public URL).
