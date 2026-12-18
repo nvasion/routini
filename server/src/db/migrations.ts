@@ -651,6 +651,18 @@ ALTER TABLE backlog_sources ADD CONSTRAINT backlog_sources_kind_check
   CHECK (kind IN ('monday', 'repo', 'jira', 'linear', 'azure-boards', 'github-issues'));
 `,
   },
+  {
+    version: 13,
+    name: 'Run retention: find old runs, and what points at them, by index',
+    sql: `
+CREATE INDEX runs_org_finished_idx ON runs (org_id, finished_at) WHERE finished_at IS NOT NULL;
+-- Deleting a run follows these foreign keys; without an index each one scans its whole table.
+CREATE INDEX runner_tasks_run_idx ON runner_tasks (run_id) WHERE run_id IS NOT NULL;
+CREATE INDEX api_tokens_run_idx ON api_tokens (run_id) WHERE run_id IS NOT NULL;
+CREATE INDEX backlog_items_run_idx ON backlog_items (run_id) WHERE run_id IS NOT NULL;
+CREATE INDEX backlog_items_last_run_idx ON backlog_items (last_run_id) WHERE last_run_id IS NOT NULL;
+`,
+  },
 ]
 
 /** Grants the app role access to everything a migration created. Runs after every migration. */

@@ -36,6 +36,10 @@ export interface OrgLimits {
   agentMinutesPerDay: number | null
   /** Model spend per UTC day in USD; null = no cap (bring-your-own keys). */
   dailyBudgetUsd: number | null
+  /** Days a succeeded or canceled run is kept after it finishes. Set by the plan or the operator, never by the org. */
+  keepSucceededRunsDays: number
+  /** The same for failed runs. */
+  keepFailedRunsDays: number
 }
 
 export interface Org {
@@ -56,8 +60,8 @@ export interface OrgMembership {
 
 /** Plan defaults. Per-org overrides in orgs.limits may only tighten these. */
 export const PLAN_LIMITS: Record<string, OrgLimits> = {
-  free: { maxConcurrentRuns: 2, maxRunningEnvironments: 1, agentMinutesPerDay: 120, dailyBudgetUsd: null },
-  selfhost: { maxConcurrentRuns: 10, maxRunningEnvironments: 10, agentMinutesPerDay: null, dailyBudgetUsd: null },
+  free: { maxConcurrentRuns: 2, maxRunningEnvironments: 1, agentMinutesPerDay: 120, dailyBudgetUsd: null, keepSucceededRunsDays: 7, keepFailedRunsDays: 90 },
+  selfhost: { maxConcurrentRuns: 10, maxRunningEnvironments: 10, agentMinutesPerDay: null, dailyBudgetUsd: null, keepSucceededRunsDays: 7, keepFailedRunsDays: 90 },
 }
 
 interface UserRow {
@@ -94,6 +98,12 @@ function toUser(r: UserRow): UserWithHash {
   }
 }
 
+/** Operator override for a retention window: whole days, from 1 to 100 years. Anything else keeps the plan's value. */
+function keepDays(env: string, plan: number): number {
+  const v = process.env[env]?.trim() ?? ''
+  return /^\d+$/.test(v) ? Math.min(36_500, Math.max(1, Number(v))) : plan
+}
+
 export function effectiveLimits(plan: string, overrides: Partial<OrgLimits> | null | undefined): OrgLimits {
   const base = PLAN_LIMITS[plan] ?? PLAN_LIMITS['free']!
   const o = overrides ?? {}
@@ -106,6 +116,8 @@ export function effectiveLimits(plan: string, overrides: Partial<OrgLimits> | nu
     maxRunningEnvironments: tighten(base.maxRunningEnvironments, o.maxRunningEnvironments) ?? base.maxRunningEnvironments,
     agentMinutesPerDay: tighten(base.agentMinutesPerDay, o.agentMinutesPerDay),
     dailyBudgetUsd: tighten(base.dailyBudgetUsd, o.dailyBudgetUsd),
+    keepSucceededRunsDays: keepDays('ROUTINI_KEEP_SUCCEEDED_RUNS_DAYS', base.keepSucceededRunsDays),
+    keepFailedRunsDays: keepDays('ROUTINI_KEEP_FAILED_RUNS_DAYS', base.keepFailedRunsDays),
   }
 }
 
@@ -312,6 +324,12 @@ export async function isTokenRevoked(q: Queryable, jti: string): Promise<boolean
 export async function pruneRevokedTokens(q: Queryable): Promise<number> {
   const rows = await q.query('DELETE FROM revoked_tokens WHERE expires_at < now() RETURNING jti')
   return rows.length
+}
+
+/** System context: every org with its effective limits. */
+export async function listOrgLimits(q: Queryable): Promise<{ id: string; limits: OrgLimits }[]> {
+  const rows = await q.query<Pick<OrgRow, 'id' | 'plan' | 'limits'>>('SELECT id, plan, limits FROM orgs ORDER BY created_at')
+  return rows.map((r) => ({ id: r.id, limits: effectiveLimits(r.plan, r.limits) }))
 }
 
 // ── External identities (OIDC) and TynHub org links ──────────────────────────

@@ -16,6 +16,7 @@ import { Worker } from './engine/worker.js'
 import { agentExecutor, defaultAgentImages, killStepContainers } from './engine/agent.js'
 import { DockerService } from './services/docker.js'
 import { cancelStepRunnerTasks } from './repos/runners.js'
+import { pruneOldRuns } from './engine/retention.js'
 
 export async function bootstrap(config: Config = loadConfig()): Promise<AppContext> {
   const db = await openDb({ databaseUrl: config.databaseUrl, dataDir: config.dataDir })
@@ -46,9 +47,13 @@ export async function startBackground(ctx: AppContext): Promise<Background> {
   const scheduler = new Scheduler(ctx)
   await worker.start()
   scheduler.start()
+  const pruneRunHistory = () => void pruneOldRuns(ctx).catch((err) => console.error('[retention] failed:', (err as Error).message))
   const prune = setInterval(() => {
     pruneRevokedTokens(ctx.db).catch(() => {})
+    pruneRunHistory()
   }, 60 * 60 * 1000)
+  // Also soon after start, so a process that restarts often still cleans up.
+  const firstPrune = setTimeout(pruneRunHistory, 60 * 1000)
   // Environments: reconcile with Docker and stop idle ones every minute.
   const sweep = setInterval(() => {
     ctx.envs.sweep().catch((err) => console.error('[environments] sweep failed:', (err as Error).message))
@@ -63,6 +68,7 @@ export async function startBackground(ctx: AppContext): Promise<Background> {
   return {
     async stop() {
       clearInterval(prune)
+      clearTimeout(firstPrune)
       clearInterval(sweep)
       await scheduler.stop()
       await worker.stop()
