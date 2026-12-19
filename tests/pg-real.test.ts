@@ -136,6 +136,36 @@ describe.skipIf(!url)('real Postgres (non-superuser owner)', () => {
     expect(got).toEqual(['hi'])
   })
 
+  // Retention deletes as the app role too, through every table that points at a run.
+  it('pruning old runs removes what hangs off them and unlinks backlog items', async () => {
+    const { pruneOldRuns } = await import('../server/src/engine/retention')
+    const [job] = await db.system((q) =>
+      q.query<{ id: string }>(`INSERT INTO jobs (org_id, name, trigger, steps) VALUES ($1, 'old', '{"kind":"manual"}', '[]') RETURNING id`, [b]),
+    )
+    const runs = await db.system((q) =>
+      q.query<{ id: string }>(
+        `INSERT INTO runs (org_id, job_id, number, status, trigger, job_snapshot, created_at, finished_at)
+         SELECT $1, $2, n, 'succeeded', '{"kind":"manual"}', '{"name":"old","steps":[]}', now() - interval '30 days', now() - interval '30 days'
+         FROM generate_series(1, 2) AS n RETURNING id`,
+        [b, job!.id],
+      ),
+    )
+    const [old, latest] = runs.map((r) => r.id)
+    await db.system(async (q) => {
+      await q.query(`INSERT INTO run_steps (run_id, org_id, idx, step_id, name, kind, status) VALUES ($1, $2, 0, 's', 's', 'action', 'succeeded')`, [old, b])
+      await q.query(`INSERT INTO run_events (run_id, org_id, type) VALUES ($1, $2, 'status')`, [old, b])
+      await q.query(`INSERT INTO approvals (run_id, org_id, step_idx, status, message) VALUES ($1, $2, 0, 'approved', 'ok')`, [old, b])
+      const [src] = await q.query<{ id: string }>(`INSERT INTO backlog_sources (org_id, name, kind, config, mapping) VALUES ($1, 's', 'repo', '{}', '{}') RETURNING id`, [b])
+      await q.query(`INSERT INTO backlog_items (org_id, source_id, external_id, title, state, last_run_id) VALUES ($1, $2, '1', 't', 'done', $3)`, [b, src!.id, old])
+    })
+    expect(await pruneOldRuns({ db })).toBe(1)
+    expect(await db.org(b, (q) => q.query('SELECT id FROM runs'))).toEqual([{ id: latest }])
+    for (const table of ['run_steps', 'run_events', 'approvals']) {
+      expect(await db.system((q) => q.query(`SELECT 1 FROM ${table} WHERE run_id = $1`, [old])), table).toHaveLength(0)
+    }
+    expect(await db.org(b, (q) => q.query('SELECT title, last_run_id FROM backlog_items'))).toEqual([{ title: 't', last_run_id: null }])
+  })
+
   // Account deletion: as the app role, deleting an org cascades through its
   // RLS-forced tenant rows (foreign-key actions run as the table owner).
   it('deleting an org removes its tenant rows and only those', async () => {
