@@ -2,8 +2,9 @@
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { makeTestApp, type TestApp, type TestUser } from './helpers/testApp'
-import { pruneOldRuns } from '../server/src/engine/retention'
-import { effectiveLimits } from '../server/src/repos/identity'
+import { PRIVACY } from '../client/src/pages/public/legal'
+import { describeRetention, pruneOldRuns } from '../server/src/engine/retention'
+import { effectiveLimits, PLAN_LIMITS } from '../server/src/repos/identity'
 import { pruneRuns, type RunStatus } from '../server/src/repos/runs'
 
 const KEEP = { succeededDays: 7, failedDays: 90 }
@@ -100,16 +101,26 @@ describe('run retention', () => {
     expect(await runIds()).toEqual([lastA, lastB])
   })
 
-  it('keeps the runs of an open incident until it is resolved', async () => {
+  it('keeps the runs of an incident until their window has also passed since it was resolved', async () => {
     const j = await job()
     const [inc] = await t.ctx.db.system((q) =>
       q.query<{ id: string }>(`INSERT INTO incidents (org_id, number, fingerprint, title, source) VALUES ($1, 1, 'fp', 'Disk full', 'generic') RETURNING id`, [u.orgId]),
     )
     const linked = await addRun(j, 'succeeded', 30, { incidentId: inc!.id })
+    const failed = await addRun(j, 'failed', 200, { incidentId: inc!.id })
     const latest = await addRun(j, 'succeeded', 0)
+    const resolvedDaysAgo = (days: number) =>
+      t.ctx.db.system((q) => q.query(`UPDATE incidents SET status = 'resolved', resolved_at = now() - $2::float8 * interval '1 day' WHERE id = $1`, [inc!.id, days]))
+
+    expect(await prune()).toBe(0) // still open
+    await resolvedDaysAgo(0)
+    expect(await prune()).toBe(0) // people read the runs right after resolving
+    await resolvedDaysAgo(6)
     expect(await prune()).toBe(0)
-    expect(await runIds()).toEqual([linked, latest])
-    await t.ctx.db.system((q) => q.query(`UPDATE incidents SET status = 'resolved' WHERE id = $1`, [inc!.id]))
+    await resolvedDaysAgo(8)
+    expect(await prune()).toBe(1)
+    expect(await runIds()).toEqual([failed, latest]) // a failed run gets the failed window
+    await resolvedDaysAgo(91)
     expect(await prune()).toBe(1)
     expect(await runIds()).toEqual([latest])
   })
@@ -181,11 +192,33 @@ describe('run retention', () => {
     }
     expect(days(undefined)).toBe(7)
     expect(days('30')).toBe(30)
-    expect(days('0')).toBe(1)
+    expect(days('1')).toBe(1)
     expect(days('99999999999')).toBe(36500)
-    for (const bad of ['', 'abc', '-5', '1.5', '7d']) expect(days(bad)).toBe(7)
+    // 0 reads as "off", so it must not mean "delete after a day".
+    for (const bad of ['', '0', '00', 'abc', '-5', '1.5', '7d']) expect(days(bad)).toBe(7)
     process.env['ROUTINI_KEEP_FAILED_RUNS_DAYS'] = '365'
     expect(effectiveLimits('free', null).keepFailedRunsDays).toBe(365)
+  })
+
+  it('says at startup what is kept, and names a setting it ignores', () => {
+    expect(describeRetention()).toEqual({ info: 'succeeded and canceled runs 7 days, failed runs 90 days', warnings: [] })
+    process.env['ROUTINI_KEEP_SUCCEEDED_RUNS_DAYS'] = '0'
+    process.env['ROUTINI_KEEP_FAILED_RUNS_DAYS'] = '365d'
+    const bad = describeRetention()
+    expect(bad.info).toBe('succeeded and canceled runs 7 days, failed runs 90 days')
+    expect(bad.warnings).toHaveLength(2)
+    expect(bad.warnings[0]).toContain('ROUTINI_KEEP_SUCCEEDED_RUNS_DAYS="0" is ignored')
+    expect(bad.warnings[1]).toContain('ROUTINI_KEEP_FAILED_RUNS_DAYS="365d" is ignored')
+    process.env['ROUTINI_KEEP_SUCCEEDED_RUNS_DAYS'] = ''
+    process.env['ROUTINI_KEEP_FAILED_RUNS_DAYS'] = '365'
+    expect(describeRetention()).toEqual({ info: 'succeeded and canceled runs 7 days, failed runs 365 days', warnings: [] })
+  })
+
+  it('the privacy policy states the hosted plan\'s windows', () => {
+    const text = PRIVACY.sections.find((s) => s.heading === 'How long we keep it')!.body.join(' ')
+    expect(text).toContain(`canceled runs ${PLAN_LIMITS['free']!.keepSucceededRunsDays} days`)
+    expect(text).toContain(`failed runs ${PLAN_LIMITS['free']!.keepFailedRunsDays} days`)
+    expect(text).not.toContain('Run history and audit records are kept')
   })
 
   it('shows the windows on the org, and orgs cannot change them', async () => {

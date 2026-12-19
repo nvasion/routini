@@ -16,7 +16,7 @@ import { Worker } from './engine/worker.js'
 import { agentExecutor, defaultAgentImages, killStepContainers } from './engine/agent.js'
 import { DockerService } from './services/docker.js'
 import { cancelStepRunnerTasks } from './repos/runners.js'
-import { pruneOldRuns } from './engine/retention.js'
+import { describeRetention, pruneOldRuns } from './engine/retention.js'
 
 export async function bootstrap(config: Config = loadConfig()): Promise<AppContext> {
   const db = await openDb({ databaseUrl: config.databaseUrl, dataDir: config.dataDir })
@@ -47,6 +47,9 @@ export async function startBackground(ctx: AppContext): Promise<Background> {
   const scheduler = new Scheduler(ctx)
   await worker.start()
   scheduler.start()
+  const retention = describeRetention()
+  for (const w of retention.warnings) console.warn(`[retention] ${w}`)
+  console.log(`[retention] keeping ${retention.info}`)
   const pruneRunHistory = () => void pruneOldRuns(ctx).catch((err) => console.error('[retention] failed:', (err as Error).message))
   const prune = setInterval(() => {
     pruneRevokedTokens(ctx.db).catch(() => {})

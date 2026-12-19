@@ -96,7 +96,7 @@ export function JobEditorPage() {
     navigate(org.path(`/runs/${run.number}`))
   }
   async function archive() {
-    if (!window.confirm('Archive this job? Its runs are kept.')) return
+    if (!window.confirm('Archive this job? Its run history stays until it expires.')) return
     await api(org.api(`/jobs/${id}`), { method: 'DELETE' })
     navigate(org.path('/jobs'))
   }

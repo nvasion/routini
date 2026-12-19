@@ -195,6 +195,17 @@ describe('job editor', () => {
   })
 })
 
+describe('archiving a job', () => {
+  it('does not promise that its runs are kept for good', async () => {
+    mockFetch(baseRoutes({ 'GET /api/orgs/acme/jobs/j1': () => ({ job: JOB }), 'POST /api/orgs/acme/policy/evaluate': () => ({ decisions: [] }) }))
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    renderAt('/o/acme/jobs/j1')
+    fireEvent.click(await screen.findByRole('button', { name: 'Archive' }))
+    expect(confirm).toHaveBeenCalledWith('Archive this job? Its run history stays until it expires.')
+    confirm.mockRestore()
+  })
+})
+
 describe('run page (policy and egress)', () => {
   const DETAIL: RunDetail = {
     run: {

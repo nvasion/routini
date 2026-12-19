@@ -49,6 +49,12 @@ export async function loadPostmortemData(q: Queryable, orgId: string, incidentId
   return { incident, events, runs }
 }
 
+/** True once retention has deleted a run this incident started: a rebuilt draft would lose what that run did. */
+export function runsWereDeleted(d: Pick<PostmortemData, 'events'> & { runs: IncidentRun[] }): boolean {
+  const left = new Set(d.runs.map((r) => r.number))
+  return d.events.some((e) => e.type === 'run.started' && !left.has(Number(e.data['number'])))
+}
+
 const utc = (iso: string | null) => (iso ? iso.replace('T', ' ').replace(/\.\d+Z$/, ' UTC').replace(/Z$/, ' UTC') : '—')
 
 function duration(from: string, to: string | null): string {

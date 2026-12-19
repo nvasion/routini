@@ -126,6 +126,8 @@ export function IncidentPage() {
   const pm = i.postmortem
   const canAct = org.can('member')
   const runsByNumber = new Map(d.runs.map((r) => [r.number, r]))
+  // Old runs are deleted; a draft rebuilt without them would lose what they did.
+  const runsDeleted = d.events.some((e) => e.type === 'run.started' && !runsByNumber.has(Number(e.data['number'])))
 
   return (
     <>
@@ -284,17 +286,21 @@ export function IncidentPage() {
                     Edit
                   </button>
                 )}
-                <button
-                  type="button"
-                  className="btn"
-                  disabled={busy}
-                  onClick={() => {
-                    if (pm?.editedAt && !window.confirm('Regenerate the draft? Your edits will be replaced.')) return
-                    void act(() => api(org.api(`/incidents/${i.number}/postmortem/generate`), { method: 'POST' }))
-                  }}
-                >
-                  {pm ? 'Regenerate draft' : 'Draft now'}
-                </button>
+                {runsDeleted ? (
+                  <span className="meta">This draft can't be regenerated: the runs it was built from have been deleted.</span>
+                ) : (
+                  <button
+                    type="button"
+                    className="btn"
+                    disabled={busy}
+                    onClick={() => {
+                      if (pm?.editedAt && !window.confirm('Regenerate the draft? Your edits will be replaced.')) return
+                      void act(() => api(org.api(`/incidents/${i.number}/postmortem/generate`), { method: 'POST' }))
+                    }}
+                  >
+                    {pm ? 'Regenerate draft' : 'Draft now'}
+                  </button>
+                )}
               </div>
             )}
           </>

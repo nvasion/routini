@@ -284,6 +284,21 @@ describe('incidents', () => {
     expect(log.calls.find((c) => c.method === 'PUT')!.body).toEqual({ markdown: '# Ours' })
   })
 
+  it('offers to regenerate the postmortem only while the runs behind it exist', async () => {
+    const withRuns = (runs: IncidentDetail['runs']) =>
+      mockFetch(baseRoutes({ 'GET /api/orgs/acme/incidents/4': () => ({ ...DETAIL, incident: { ...DETAIL.incident, status: 'resolved', resolvedAt: '2026-10-05T11:00:00Z' }, runs }) }))
+    withRuns(DETAIL.runs)
+    const { unmount } = renderAt('/o/acme/incidents/4')
+    expect(((await screen.findByRole('button', { name: 'Regenerate draft' })) as HTMLButtonElement).disabled).toBe(false)
+    unmount()
+
+    withRuns([])
+    renderAt('/o/acme/incidents/4')
+    expect(await screen.findByText("This draft can't be regenerated: the runs it was built from have been deleted.")).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Regenerate draft' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Edit' })).toBeTruthy()
+  })
+
   it('shows open incidents in the inbox and the nav', async () => {
     mockFetch(baseRoutes({ 'GET /api/orgs/acme/inbox': () => ({ approvals: [], failures: [], live: [], upcoming: [], incidents: [DETAIL.incident] }) }))
     renderAt('/o/acme/inbox')

@@ -98,10 +98,18 @@ function toUser(r: UserRow): UserWithHash {
   }
 }
 
-/** Operator override for a retention window: whole days, from 1 to 100 years. Anything else keeps the plan's value. */
-function keepDays(env: string, plan: number): number {
+/** Operator settings that replace every plan's retention windows. */
+export const KEEP_SUCCEEDED_ENV = 'ROUTINI_KEEP_SUCCEEDED_RUNS_DAYS'
+export const KEEP_FAILED_ENV = 'ROUTINI_KEEP_FAILED_RUNS_DAYS'
+
+/**
+ * An operator's retention window: whole days from 1, at most 100 years. Null
+ * when unset or unusable, which leaves the plan's window. 0 is unusable: it
+ * reads as "off", and deleted runs can't be brought back.
+ */
+export function keepDaysFromEnv(env: string): number | null {
   const v = process.env[env]?.trim() ?? ''
-  return /^\d+$/.test(v) ? Math.min(36_500, Math.max(1, Number(v))) : plan
+  return /^\d+$/.test(v) && Number(v) >= 1 ? Math.min(36_500, Number(v)) : null
 }
 
 export function effectiveLimits(plan: string, overrides: Partial<OrgLimits> | null | undefined): OrgLimits {
@@ -116,8 +124,8 @@ export function effectiveLimits(plan: string, overrides: Partial<OrgLimits> | nu
     maxRunningEnvironments: tighten(base.maxRunningEnvironments, o.maxRunningEnvironments) ?? base.maxRunningEnvironments,
     agentMinutesPerDay: tighten(base.agentMinutesPerDay, o.agentMinutesPerDay),
     dailyBudgetUsd: tighten(base.dailyBudgetUsd, o.dailyBudgetUsd),
-    keepSucceededRunsDays: keepDays('ROUTINI_KEEP_SUCCEEDED_RUNS_DAYS', base.keepSucceededRunsDays),
-    keepFailedRunsDays: keepDays('ROUTINI_KEEP_FAILED_RUNS_DAYS', base.keepFailedRunsDays),
+    keepSucceededRunsDays: keepDaysFromEnv(KEEP_SUCCEEDED_ENV) ?? base.keepSucceededRunsDays,
+    keepFailedRunsDays: keepDaysFromEnv(KEEP_FAILED_ENV) ?? base.keepFailedRunsDays,
   }
 }
 

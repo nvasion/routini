@@ -19,7 +19,7 @@
 import { Router } from 'express'
 import rateLimit from 'express-rate-limit'
 import { randomBytes, timingSafeEqual } from 'node:crypto'
-import { ah, badRequest, currentOrg, currentUser, notFound, type AppContext } from '../http/common.js'
+import { ah, badRequest, conflict, currentOrg, currentUser, notFound, type AppContext } from '../http/common.js'
 import { requireRole } from '../http/orgContext.js'
 import type { Queryable } from '../db/index.js'
 import { getOrgBySlug } from '../repos/identity.js'
@@ -39,7 +39,7 @@ import {
   type Incident,
 } from '../repos/incidents.js'
 import { AlertFormatError, alertMatches, normalizeAlerts } from '../engine/alerts.js'
-import { buildPostmortem, loadPostmortemData } from '../engine/postmortem.js'
+import { buildPostmortem, loadPostmortemData, runsWereDeleted } from '../engine/postmortem.js'
 
 export const ALERT_TOKEN_KEY = 'alerts.token'
 
@@ -158,9 +158,10 @@ export function incidentsRouter(ctx: AppContext): Router {
       const org = currentOrg(req)
       const incident = await byNumber(org.id, req.params['number'])
       const updated = await db.org(org.id, async (q) => {
-        await resolveIncident(q, org.id, incident.id, currentUser(req).id)
-        const fresh = (await getIncidentByNumber(q, org.id, incident.number))!
-        await draftPostmortem(q, org.id, fresh)
+        // Resolving again keeps the draft: its runs may be deleted by now.
+        if (await resolveIncident(q, org.id, incident.id, currentUser(req).id)) {
+          await draftPostmortem(q, org.id, (await getIncidentByNumber(q, org.id, incident.number))!)
+        }
         return getIncidentByNumber(q, org.id, incident.number)
       })
       res.json({ incident: updated })
@@ -187,6 +188,9 @@ export function incidentsRouter(ctx: AppContext): Router {
       const org = currentOrg(req)
       const incident = await byNumber(org.id, req.params['number'])
       const updated = await db.org(org.id, async (q) => {
+        const events = await listIncidentEvents(q, org.id, incident.id)
+        const runs = await listIncidentRuns(q, org.id, incident.id)
+        if (runsWereDeleted({ events, runs })) throw conflict("This postmortem can't be rebuilt: the runs behind it have been deleted. You can still edit it.")
         await draftPostmortem(q, org.id, incident, true)
         return getIncidentByNumber(q, org.id, incident.number)
       })
