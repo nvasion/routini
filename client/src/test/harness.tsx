@@ -70,7 +70,7 @@ export const ORG: Org = {
   plan: 'free',
   role: 'owner',
   createdAt: '2026-10-01T00:00:00Z',
-  limits: { maxConcurrentRuns: 2, maxRunningEnvironments: 1, agentMinutesPerDay: 120, dailyBudgetUsd: null },
+  limits: { maxConcurrentRuns: 2, maxRunningEnvironments: 1, agentMinutesPerDay: 120, dailyBudgetUsd: null, keepSucceededRunsDays: 7, keepFailedRunsDays: 90 },
 }
 
 export const EMPTY_INBOX = { approvals: [], failures: [], live: [], upcoming: [] }

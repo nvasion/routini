@@ -343,6 +343,30 @@ export async function usageToday(q: Queryable, orgId: string): Promise<{ agentSe
   return { agentSeconds: Number(row?.s ?? 0), costUsd: Number(row?.c ?? 0) }
 }
 
+/**
+ * Deletes up to `batch` finished runs past their window, oldest first, with
+ * everything attached to them. Keeps runs created in the last day (usageToday
+ * sums them), each job's latest run, and an incident's runs until the window has
+ * also passed since it was resolved (people read them right after resolving).
+ */
+export async function pruneRuns(q: Queryable, orgId: string, keep: { succeededDays: number; failedDays: number }, batch = 1000): Promise<number> {
+  const rows = await q.query(
+    `DELETE FROM runs WHERE org_id = $1 AND id IN (
+       SELECT r.id FROM runs r
+       CROSS JOIN LATERAL (SELECT now() - make_interval(days => CASE WHEN r.status = 'failed' THEN $3::int ELSE $2::int END) AS at) cutoff
+       WHERE r.org_id = $1
+         AND r.status IN ('succeeded', 'failed', 'canceled')
+         AND r.created_at < now() - interval '1 day'
+         AND r.finished_at < cutoff.at
+         AND r.number < (SELECT max(l.number) FROM runs l WHERE l.job_id = r.job_id)
+         AND NOT EXISTS (SELECT 1 FROM incidents i WHERE i.id = r.incident_id AND (i.status = 'open' OR i.resolved_at >= cutoff.at))
+       ORDER BY r.finished_at LIMIT $4)
+     RETURNING id`,
+    [orgId, keep.succeededDays, keep.failedDays, batch],
+  )
+  return rows.length
+}
+
 export async function requestCancel(q: Queryable, orgId: string, runId: string): Promise<void> {
   await q.query(`UPDATE runs SET cancel_requested = true, updated_at = now() WHERE org_id = $1 AND id = $2`, [orgId, runId])
 }

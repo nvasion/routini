@@ -19,11 +19,12 @@ export interface LegalDoc {
 
 export const LEGAL_CONTACT = 'privacy@tynhub.com'
 
-const UPDATED = 'October 2026'
+const PRIVACY_UPDATED = 'December 2026'
+const TERMS_UPDATED = 'October 2026'
 
 export const PRIVACY: LegalDoc = {
   title: 'Privacy policy',
-  updated: UPDATED,
+  updated: PRIVACY_UPDATED,
   sections: [
     {
       heading: 'What this covers',
@@ -60,7 +61,9 @@ export const PRIVACY: LegalDoc = {
     {
       heading: 'How long we keep it',
       body: [
-        'For as long as your account or org is active. Run history and audit records are kept for operational and security purposes. Password-reset and email-verification tokens expire within minutes to hours and are single-use.',
+        'For as long as your account or org is active, except run history and the short-lived tokens below.',
+        'Finished runs are deleted automatically: succeeded and canceled runs 7 days after they finish, failed runs 90 days. Their steps, logs, output, approvals and policy decisions go with them. Each job’s latest run stays, and an incident’s runs stay until that time has also passed since the incident was resolved.',
+        'Password-reset and email-verification tokens expire within minutes to hours and are single-use.',
       ],
     },
     {
@@ -92,7 +95,7 @@ export const PRIVACY: LegalDoc = {
 
 export const TERMS: LegalDoc = {
   title: 'Terms of service',
-  updated: UPDATED,
+  updated: TERMS_UPDATED,
   sections: [
     {
       heading: 'The alpha service',

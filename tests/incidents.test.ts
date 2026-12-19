@@ -219,4 +219,29 @@ describe('the SRE loop', () => {
     expect((await u.get(`${base}/incidents?status=open`)).body.incidents).toHaveLength(0)
     expect((await u.get(`${base}/incidents/99`)).status).toBe(404)
   })
+
+  it('never rewrites a postmortem once the runs behind it are deleted', async () => {
+    const token = await setupToken()
+    await webHost()
+    const job = await u.post(`${base}/jobs`, {
+      name: 'Disk full runbook',
+      trigger: { kind: 'alert', match: { alertnames: ['DiskFull'] } },
+      steps: [{ id: 'look', name: 'Look', kind: 'action', config: { type: 'ssh', host: 'alert', command: 'df -h' } }],
+    })
+    expect(job.status).toBe(201)
+    await send(token, AM('firing'))
+    await drain()
+    const drafted = (await u.post(`${base}/incidents/1/resolve`)).body.incident.postmortem
+    expect(drafted.markdown).toContain('### Run #1: Disk full runbook')
+
+    // With its runs still there, resolving again changes nothing.
+    expect((await u.post(`${base}/incidents/1/resolve`)).body.incident.postmortem).toEqual(drafted)
+
+    await t.ctx.db.system((q) => q.query('DELETE FROM runs WHERE org_id = $1', [u.orgId]))
+    const regen = await u.post(`${base}/incidents/1/postmortem/generate`)
+    expect(regen.status).toBe(409)
+    expect(regen.body.error).toContain('deleted')
+    expect((await u.post(`${base}/incidents/1/resolve`)).status).toBe(200)
+    expect((await u.get(`${base}/incidents/1`)).body.incident.postmortem).toEqual(drafted)
+  })
 })

@@ -92,7 +92,7 @@ describe('policy settings', () => {
   it('is read-only for members', async () => {
     mockFetch(
       baseRoutes({
-        'GET /api/orgs/acme': () => ({ org: { id: 'o1', slug: 'acme', name: 'Acme', plan: 'free', role: 'member', createdAt: '', limits: { maxConcurrentRuns: 2, maxRunningEnvironments: 1, agentMinutesPerDay: null, dailyBudgetUsd: null } } }),
+        'GET /api/orgs/acme': () => ({ org: { id: 'o1', slug: 'acme', name: 'Acme', plan: 'free', role: 'member', createdAt: '', limits: { maxConcurrentRuns: 2, maxRunningEnvironments: 1, agentMinutesPerDay: null, dailyBudgetUsd: null, keepSucceededRunsDays: 7, keepFailedRunsDays: 90 } } }),
         'GET /api/orgs/acme/policy': () => ({ policy: POLICY, brokerEnabled: true }),
       }),
     )
@@ -192,6 +192,17 @@ describe('job editor', () => {
     await waitFor(() => expect(log.calls.some((c) => c.method === 'PUT')).toBe(true))
     const steps = (log.calls.find((c) => c.method === 'PUT')!.body as { steps: unknown[] }).steps
     expect(steps[1]).toEqual({ id: 'build', name: 'Build', kind: 'action', when: 'on_success', config: { ...JOB.steps[1]!.config, request: 'Add dark mode and tests' } })
+  })
+})
+
+describe('archiving a job', () => {
+  it('does not promise that its runs are kept for good', async () => {
+    mockFetch(baseRoutes({ 'GET /api/orgs/acme/jobs/j1': () => ({ job: JOB }), 'POST /api/orgs/acme/policy/evaluate': () => ({ decisions: [] }) }))
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    renderAt('/o/acme/jobs/j1')
+    fireEvent.click(await screen.findByRole('button', { name: 'Archive' }))
+    expect(confirm).toHaveBeenCalledWith('Archive this job? Its run history stays until it expires.')
+    confirm.mockRestore()
   })
 })
 

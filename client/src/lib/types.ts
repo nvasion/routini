@@ -28,6 +28,9 @@ export interface OrgLimits {
   maxRunningEnvironments: number
   agentMinutesPerDay: number | null
   dailyBudgetUsd: number | null
+  /** Days finished runs are kept (succeeded and canceled; failed). Read-only: the plan or the operator sets them. */
+  keepSucceededRunsDays: number
+  keepFailedRunsDays: number
 }
 
 export interface Org extends OrgRef {

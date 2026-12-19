@@ -183,7 +183,7 @@ describe('privacy and terms', () => {
     mockFetch(signedOut())
     renderAt('/privacy')
     expect(await screen.findByRole('heading', { level: 1, name: 'Privacy policy' })).toBeTruthy()
-    expect(screen.getByText(/Last updated: October 2026/)).toBeTruthy()
+    expect(screen.getByText(/Last updated: December 2026/)).toBeTruthy()
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
     expect(screen.getByRole('heading', { level: 2, name: 'What we store' })).toBeTruthy()
   })

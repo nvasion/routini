@@ -190,6 +190,8 @@ stored secrets cannot be decrypted.
 | `ROUTINI_RUNNER_LATEST_VERSION` | — (ask GitHub) | Pin the routini-runner release the Fleet page offers as an update, e.g. `v0.3.0` (air-gapped installs). |
 | `ROUTINI_RUNNER_RELEASES` | — | `off`: never ask GitHub for the latest runner release (no update offers). |
 | `ROUTINI_WORKER_CONCURRENCY` | `4` | Runs per worker process. |
+| `ROUTINI_KEEP_SUCCEEDED_RUNS_DAYS` | `7` | Days a succeeded or canceled run is kept before it is deleted, with its steps and events. Each job's latest run always stays, and an incident's runs stay until the window has also passed since it was resolved. Whole days, 1 or more; `0` or anything else is ignored with a warning at startup. `36500` (the maximum) keeps runs for 100 years. |
+| `ROUTINI_KEEP_FAILED_RUNS_DAYS` | `90` | The same for failed runs. |
 | `ROUTINI_ENV_IMAGES` | agent images | Hosted mode: images environments may use (comma separated). Self-host allows any image. |
 | `ROUTINI_FLEET_ENV_IMAGES` | fleet agent images | Images a fleet-hosted environment (`hostId`) may use (comma separated); needs routini-runner v0.4.0+ with `agents`. |
 | `ROUTINI_PUBLIC_URL` | `CLIENT_URL` | Where runners and monitoring tools reach this server (install commands and the alert endpoint use it). |
