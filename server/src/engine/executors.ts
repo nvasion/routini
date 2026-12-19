@@ -1,6 +1,6 @@
 // ─────────────────────────────────────────────────────────────────────────────
-// Built-in step executors: action (http / ssh / imap / factory / azure-boards /
-// teams) and approval. The agent executor lives in ./agent.ts (M3).
+// Built-in step executors: action (one case per
+// ActionConfig type) and approval. The agent executor lives in ./agent.ts (M3).
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { runHttpTask } from '../services/http.js'
@@ -11,7 +11,9 @@ import { createApproval } from '../repos/runs.js'
 import type { ActionConfig, ApprovalConfig } from './spec.js'
 import { runFactoryAction } from './factory.js'
 import { runAzureBoardsAction } from './boards.js'
+import { runSlackAction } from './slackAction.js'
 import { runTeamsAction } from './teamsAction.js'
+import { runTrackerAction } from './trackers.js'
 import { execOnRunner, STDOUT_TAIL_BYTES } from '../runner/exec.js'
 import { fillCredentials, shellExports } from './template.js'
 import { emitPlacement } from './placement.js'
@@ -105,6 +107,17 @@ export function actionExecutor(opts: EngineOptions['actions'] = {}): StepExecuto
         case 'azure-boards':
           await emitPlacement(ctx, { target: 'routini', host: 'Routini worker' })
           return runAzureBoardsAction(ctx, cfg, { fetchImpl: opts.integrationFetch })
+
+        case 'jira':
+        case 'linear':
+        case 'github-issues':
+        case 'monday':
+          await emitPlacement(ctx, { target: 'routini', host: 'Routini worker' })
+          return runTrackerAction(ctx, cfg, { fetchImpl: opts.integrationFetch })
+
+        case 'slack':
+          await emitPlacement(ctx, { target: 'routini', host: 'Routini worker' })
+          return runSlackAction(ctx, cfg, { fetchImpl: opts.integrationFetch })
 
         case 'teams':
           await emitPlacement(ctx, { target: 'routini', host: 'Routini worker' })

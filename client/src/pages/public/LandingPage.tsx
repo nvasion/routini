@@ -8,6 +8,7 @@ import emblemLg from '../../brand/emblem-lg.webp'
 import wordmark from '../../brand/wordmark.webp'
 import character from '../../brand/character.webp'
 import { IntegrationIcon } from '../../components/IntegrationIcon'
+import { guidePath } from '../../guides/guides'
 import { usePageMeta } from '../../seo/usePageMeta'
 import { FAQ, FEATURES, INTEGRATIONS, NEXT, PREVIEW, SHIPPED, STEPS } from './content'
 import { PublicLayout, REPO_URL, RUNNER_REPO_URL, useSignupOpen } from './PublicLayout'
@@ -241,11 +242,18 @@ export function LandingPage() {
         <ul className="integration-strip" aria-label="Integrations">
           {INTEGRATIONS.map(([id, name]) => (
             <li key={id} title={name}>
-              <IntegrationIcon id={id} name={name} size={40} />
-              <span>{name}</span>
+              <Link to={guidePath(id)}>
+                <IntegrationIcon id={id} name={name} size={40} />
+                <span>{name}</span>
+              </Link>
             </li>
           ))}
         </ul>
+        <p className="integration-more">
+          <Link className="btn" to="/docs/integrations">
+            How to connect each one
+          </Link>
+        </p>
       </section>
 
       <section className="public-section" aria-labelledby="progress">

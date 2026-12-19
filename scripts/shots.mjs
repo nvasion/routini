@@ -271,7 +271,7 @@ async function capture(name, theme, scrollText) {
 }
 
 const incNumber = incident.incident?.number ?? incident.number
-// [name, path, text that shows the page has its data, text to scroll to]
+// [name, path, text that shows the page has its data, text to scroll to, button to press first]
 const SHOTS = [
   ['fleet', `/o/${org}/fleet`, 'build-01'],
   // The trigger, the agent step and its pool match fit one screen from "Trigger" down.
@@ -280,14 +280,16 @@ const SHOTS = [
   ['inbox', `/o/${org}/inbox`, 'Rotate nginx logs'],
   ['incident', `/o/${org}/incidents/${incNumber}`, 'Disk runbook'],
   ['integrations', `/o/${org}/integrations`, 'Azure DevOps'],
+  ['guide', `/o/${org}/integrations?open=jira`, 'Site URL', undefined, 'Setup guide'],
   ['policy', `/o/${org}/settings/policy`, 'Egress allow-list'],
 ]
 try {
   for (const theme of Object.keys(THEME_IDS)) {
     await setTheme(theme)
-    for (const [name, path, ready, scrollText] of SHOTS) {
+    for (const [name, path, ready, scrollText, press] of SHOTS) {
       if (ONLY && !ONLY.has(name)) continue
       await go(path, ready)
+      if (press) await page.getByRole('button', { name: press }).click()
       await capture(name, theme, scrollText)
     }
   }

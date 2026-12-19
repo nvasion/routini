@@ -3,10 +3,15 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ErrorBanner, Field, Icon, Modal } from '../components/ui'
+import { GuidePanel } from '../guides/Guide'
+import { getGuide } from '../guides/guides'
+import { ACTION_GROUPS } from '../lib/actions'
 import { api } from '../lib/api'
 import { useApi } from '../lib/hooks'
-import type { BacklogSource, Environment, Host, Job, PolicyDecision, StepKind } from '../lib/types'
+import type { BacklogSource, Environment, Host, Integration, Job, PolicyDecision, StepKind } from '../lib/types'
 import { useOrg } from '../shell/OrgContext'
+import { IntegrationActionFields, IntegrationNotice, ItemsOutputHint } from './IntegrationActionFields'
+import { integrationTemplate } from './integrationTemplates'
 import {
   ALERT_HOST,
   PLAN_BUILD_SHIP_TEMPLATE,
@@ -26,14 +31,9 @@ import {
   type StepForm,
 } from './jobForm'
 
-/** Labels for the action-type segmented control, keyed by ActionConfig type. */
-const ACTION_LABELS: Record<StepForm['actionType'], string> = {
-  http: 'HTTP',
-  ssh: 'Command',
-  imap: 'IMAP',
-  factory: 'Factory',
-  'azure-boards': 'Azure Boards',
-  teams: 'Teams',
+/** The form a new job starts with: a template's (`?template=`), or a blank one. */
+function startingForm(template: string | null): JobForm {
+  return template === PLAN_BUILD_SHIP_TEMPLATE ? planBuildShipTemplate() : integrationTemplate(template) ?? emptyJob()
 }
 
 export function JobEditorPage() {
@@ -46,7 +46,10 @@ export function JobEditorPage() {
   const hosts = useApi<{ hosts: Host[] }>(org.api('/hosts'))
   const environments = useApi<{ environments: Environment[] }>(org.api('/environments'))
   const backlogSources = useApi<{ sources: BacklogSource[] }>(org.api('/backlog/sources'))
-  const [form, setForm] = useState<JobForm>(() => (isNew && searchParams.get('template') === PLAN_BUILD_SHIP_TEMPLATE ? planBuildShipTemplate() : emptyJob()))
+  const [form, setForm] = useState<JobForm>(() => startingForm(isNew ? searchParams.get('template') : null))
+  const integrations = useApi<{ integrations: Integration[] }>(org.api('/integrations'))
+  const [guideId, setGuideId] = useState<string | null>(null)
+  const guide = guideId ? getGuide(guideId) : undefined
   const [errors, setErrors] = useState<string[]>([])
   const [saving, setSaving] = useState(false)
   const [secret, setSecret] = useState<{ secret: string; url: string; jobId: string } | null>(null)
@@ -56,6 +59,14 @@ export function JobEditorPage() {
   useEffect(() => {
     if (existing.data) setForm(fromJob(existing.data.job))
   }, [existing.data])
+
+  // "Connect Jira" opens a new tab; see what changed when the person comes back.
+  const reloadIntegrations = integrations.reload
+  useEffect(() => {
+    const recheck = () => void reloadIntegrations()
+    window.addEventListener('focus', recheck)
+    return () => window.removeEventListener('focus', recheck)
+  }, [reloadIntegrations])
 
   const set = (patch: Partial<JobForm>) => setForm((f) => ({ ...f, ...patch }))
   const setStep = (key: string, patch: Partial<StepForm>) => setForm((f) => ({ ...f, steps: f.steps.map((s) => (s.key === key ? { ...s, ...patch } : s)) }))
@@ -271,6 +282,8 @@ export function JobEditorPage() {
               environments={environments.data?.environments ?? []}
               earlierFactorySteps={earlierFactorySteps(form.steps, i)}
               decision={decisions.get(s.id.trim() || `step-${i + 1}`)}
+              integrations={integrations.data?.integrations ?? null}
+              onGuide={setGuideId}
               count={form.steps.length}
               onChange={(p) => setStep(s.key, p)}
               onMove={(by) => move(i, by)}
@@ -324,6 +337,7 @@ export function JobEditorPage() {
           <pre className="code">{`curl -X POST -H 'Authorization: Bearer ${secret.secret}' -H 'Content-Type: application/json' -d '{}' ${window.location.origin}${secret.url}`}</pre>
         </Modal>
       )}
+      {guide && <GuidePanel key={guide.id} guide={guide} onClose={() => setGuideId(null)} />}
     </form>
   )
 }
@@ -338,12 +352,18 @@ function StepEditor(props: {
   /** Earlier factory action steps this step could pull a result from ("Starts from"). */
   earlierFactorySteps: Array<{ id: string; name: string }>
   decision?: PolicyDecision
+  /** Null until loaded. */
+  integrations: Integration[] | null
+  /** Opens an integration's setup guide. */
+  onGuide: (id: string) => void
   count: number
   onChange: (p: Partial<StepForm>) => void
   onMove: (by: -1 | 1) => void
   onRemove: () => void
 }) {
   const { step: s, onChange: set, index } = props
+  const org = useOrg()
+  const stepId = s.id.trim() || `step-${index + 1}`
   return (
     <div className="card">
       <div className="inline" style={{ justifyContent: 'space-between' }}>
@@ -390,13 +410,23 @@ function StepEditor(props: {
 
       {s.kind === 'action' && (
         <>
-          <div className="segmented" role="group" aria-label="Action type" style={{ alignSelf: 'flex-start' }}>
-            {(['http', 'ssh', 'imap', 'factory', 'azure-boards', 'teams'] as const).map((t) => (
-              <button key={t} type="button" aria-pressed={s.actionType === t} onClick={() => set({ actionType: t })}>
-                {ACTION_LABELS[t]}
-              </button>
-            ))}
-          </div>
+          <Field label="What it does">
+            {(id) => (
+              <select id={id} className="select" style={{ maxWidth: 320 }} value={s.actionType} onChange={(e) => set({ actionType: e.target.value as StepForm['actionType'] })}>
+                {ACTION_GROUPS.map((g) => (
+                  <optgroup key={g.label} label={g.label}>
+                    {g.actions.map((a) => (
+                      <option key={a.type} value={a.type}>
+                        {a.label}
+                      </option>
+                    ))}
+                  </optgroup>
+                ))}
+              </select>
+            )}
+          </Field>
+          <IntegrationNotice actionType={s.actionType} integrations={props.integrations} integrationsHref={org.path('/integrations')} canConnect={org.can('admin')} onGuide={props.onGuide} />
+          <IntegrationActionFields step={s} set={set} stepId={stepId} />
           {s.actionType === 'http' && (
             <>
               <div className="row">
@@ -509,7 +539,7 @@ function StepEditor(props: {
                   )}
                 </>
               )}
-              <span className="hint">Uses the Factory integration. If Routini stops waiting (timeout or cancel), the orchestration keeps running in Factory.</span>
+              <span className="hint">If Routini stops waiting (timeout or cancel), the orchestration keeps running in Factory.</span>
             </>
           )}
           {s.actionType === 'imap' && (
@@ -550,9 +580,7 @@ function StepEditor(props: {
                   />
                 )}
               </Field>
-              <span className="hint">
-                Uses the Azure DevOps integration. Later steps can use {'{{'}steps.{s.id || 'this-step'}.summary{'}}'} (one line per work item), .count and .items.
-              </span>
+              <ItemsOutputHint stepId={stepId} />
             </>
           )}
           {s.actionType === 'teams' && (
@@ -562,7 +590,7 @@ function StepEditor(props: {
               </Field>
               <Field label="Message">
                 {(id) => (
-                  <textarea id={id} className="textarea" rows={4} value={s.teamsMessage} placeholder={'Board sweep finished: {{steps.board.count}} open items.'} onChange={(e) => set({ teamsMessage: e.target.value })} />
+                  <textarea id={id} className="textarea" rows={4} value={s.teamsMessage} placeholder={'Board sweep finished: {{steps.step-1.count}} open items.'} onChange={(e) => set({ teamsMessage: e.target.value })} />
                 )}
               </Field>
               <span className="hint">Posts to the channel of the Microsoft Teams integration. {'{{'}...{'}}'} templates work here.</span>

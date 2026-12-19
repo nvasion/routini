@@ -13,7 +13,7 @@
 
 import { SpecError } from '../engine/spec.js'
 import { parseGithubRepo } from '../integrations/github.js'
-import type { AdapterCtx, SourceAdapter, SourceItem, StatusWrite } from './types.js'
+import { MAX_PAGES, type AdapterCtx, type FetchOptions, type SourceAdapter, type SourceItem, type StatusWrite } from './types.js'
 
 const GITHUB_API_URL = 'https://api.github.com'
 const PER_PAGE = 100
@@ -153,14 +153,15 @@ function toSourceItem(entry: Record<string, unknown>, statusPrefix: string, posi
   }
 }
 
-async function fetchGithubIssues(ctx: AdapterCtx, cfg: GithubIssuesConfig): Promise<SourceItem[]> {
+async function fetchGithubIssues(ctx: AdapterCtx, cfg: GithubIssuesConfig, opts: FetchOptions = {}): Promise<SourceItem[]> {
+  const limit = Math.min(opts.limit ?? MAX_ITEMS, MAX_ITEMS)
   const creds = await ctx.credentials('github')
   const token = creds['token'] ?? ''
   const labelsQuery = cfg.labels && cfg.labels.length > 0 ? `&labels=${encodeURIComponent(cfg.labels.join(','))}` : ''
 
   const items: SourceItem[] = []
-  for (let page = 1; items.length < MAX_ITEMS; page++) {
-    const path = `/repos/${cfg.owner}/${cfg.repo}/issues?state=all&per_page=${PER_PAGE}&page=${page}${labelsQuery}`
+  for (let page = 1; items.length < limit && (opts.limit === undefined || page <= MAX_PAGES); page++) {
+    const path = `/repos/${cfg.owner}/${cfg.repo}/issues?state=${opts.openOnly ? 'open' : 'all'}&per_page=${PER_PAGE}&page=${page}${labelsQuery}`
     const { status, json } = await githubRequest(ctx, token, 'GET', path)
     if (status !== 200) throw describeGithubError('GET', path, status, json)
     const raw = Array.isArray(json) ? json : []
@@ -169,8 +170,10 @@ async function fetchGithubIssues(ctx: AdapterCtx, cfg: GithubIssuesConfig): Prom
       if (!isObj(entry)) continue
       if ('pull_request' in entry) continue // skip pull requests: the issues endpoint also lists them
       if (typeof entry['number'] !== 'number') continue
-      items.push(toSourceItem(entry, cfg.statusPrefix, items.length))
-      if (items.length >= MAX_ITEMS) break
+      const item = toSourceItem(entry, cfg.statusPrefix, items.length)
+      if (opts.keep && !opts.keep(item)) continue
+      items.push(item)
+      if (items.length >= limit) break
     }
     if (raw.length < PER_PAGE) break // short page: no more to fetch
   }

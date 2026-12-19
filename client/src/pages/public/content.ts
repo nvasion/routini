@@ -19,6 +19,8 @@ export interface Step {
   code?: string
   /** A smaller follow-up line under the code. */
   note?: string
+  /** Where to read more on this site. */
+  link?: { to: string; label: string }
 }
 
 export const STEPS: Step[] = [
@@ -66,7 +68,7 @@ export const STEPS: Step[] = [
     },
     points: [
       'Triggers: by hand, on a schedule (cron with a time zone), from a webhook, or when an alert fires',
-      'Steps: HTTP checks, commands on servers, IMAP checks, Azure Boards queries, Teams messages, Factory builds, coding agents and approvals',
+      'Steps: HTTP checks, commands on servers, IMAP checks, issues from Jira, Linear, GitHub, Azure Boards or monday.com, Slack and Teams messages, Factory builds, coding agents and approvals',
       'Run on: Routini’s sandbox, one of your servers, the alert’s host, or a pool by group and tags',
       'A first job to try: a schedule of 0 */6 * * * with a command step running df -h / on your server',
     ],
@@ -122,9 +124,10 @@ Summarize: {{steps.diag.stdout}}        # an earlier step's output, in an agent 
     id: 'integrations',
     title: 'Connect your tools',
     where: 'Integrations',
-    body: 'Connect GitHub, GitLab, Azure DevOps, Jira, Linear, Slack, Teams, Sentry, PagerDuty, Datadog, Cloudflare, DigitalOcean or Factory, and choose which agents may use each one. Agents only ever hold a placeholder; the broker adds the real key on the way out. Azure Boards and Teams are steps too: read your backlog, then post the result.',
+    body: 'Connect GitHub, GitLab, Azure DevOps, Jira, Linear, Slack, Teams, Sentry, PagerDuty, Datadog, Cloudflare, DigitalOcean or Factory, and choose which agents may use each one. Agents only ever hold a placeholder; the broker adds the real key on the way out. Many are job steps too: read issues from Jira, Linear, GitHub, Azure Boards or monday.com, then post the result to Slack or Teams.',
+    link: { to: '/docs/integrations', label: 'Setup guides for every integration' },
     code: `Pick the oldest bug and fix it: {{steps.backlog.summary}}   # agent prompt
-Nightly triage: {{steps.fix.summary}}                       # Teams message`,
+Nightly triage: {{steps.fix.summary}}                       # Slack message`,
     shot: {
       name: 'integrations',
       path: '/o/northwind/integrations',
@@ -177,7 +180,7 @@ export const FEATURES: Array<{ title: string; body: string }> = [
   },
   {
     title: 'Plugged into your tools',
-    body: 'GitHub, GitLab, Azure DevOps, Jira, Linear, Slack, Teams, Sentry, PagerDuty, Datadog, Cloudflare, DigitalOcean and Factory. Query an Azure Boards backlog or post to a Teams channel as a step, and choose which agents may use each one.',
+    body: 'GitHub, GitLab, Azure DevOps, Jira, Linear, Slack, Teams, Sentry, PagerDuty, Datadog, Cloudflare, DigitalOcean and Factory. Read issues from your tracker and post to Slack or Teams as job steps, and choose which agents may use each one.',
   },
   {
     title: 'Guardrails by default',
@@ -200,6 +203,7 @@ export const INTEGRATIONS: Array<[id: string, name: string]> = [
   ['azure-devops', 'Azure DevOps'],
   ['jira', 'Jira'],
   ['linear', 'Linear'],
+  ['monday', 'monday.com'],
   ['slack', 'Slack'],
   ['teams', 'Microsoft Teams'],
   ['sentry', 'Sentry'],
@@ -207,6 +211,8 @@ export const INTEGRATIONS: Array<[id: string, name: string]> = [
   ['datadog', 'Datadog'],
   ['cloudflare', 'Cloudflare'],
   ['digitalocean', 'DigitalOcean'],
+  ['notion', 'Notion'],
+  ['hubspot', 'HubSpot'],
   ['factory', 'Factory'],
 ]
 
@@ -220,7 +226,8 @@ export const SHIPPED = [
   'Persistent environments with browser terminals',
   'Org policy, approvals and the credential broker',
   'Alerts → incidents → runbooks → postmortems',
-  '13 integrations, with Azure Boards and Teams steps',
+  '16 integrations, with job steps for Jira, Linear, GitHub Issues, Azure Boards, monday.com, Slack and Teams',
+  'A setup guide for every integration, next to the form',
   'Routini as an MCP server for Claude Code',
   'Sign in with TynHub: one account across the TynHub network',
   'Email verification, password reset and account deletion',

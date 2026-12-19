@@ -9,7 +9,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { SpecError } from '../engine/spec.js'
-import type { AdapterCtx, SourceAdapter, SourceItem, StatusWrite } from './types.js'
+import type { AdapterCtx, FetchOptions, SourceAdapter, SourceItem, StatusWrite } from './types.js'
 
 const MONDAY_API_URL = 'https://api.monday.com/v2'
 const MONDAY_API_VERSION = '2024-10'
@@ -94,7 +94,7 @@ function columnText(columns: unknown, columnId: string): string | undefined {
   return isObj(col) && typeof col['text'] === 'string' ? col['text'] : undefined
 }
 
-async function fetchMondayItems(ctx: AdapterCtx, cfg: MondayConfig): Promise<SourceItem[]> {
+async function fetchMondayItems(ctx: AdapterCtx, cfg: MondayConfig, opts: FetchOptions = {}): Promise<SourceItem[]> {
   const creds = await ctx.credentials('monday')
   const data = await mondayRequest(
     ctx,
@@ -138,7 +138,7 @@ async function fetchMondayItems(ctx: AdapterCtx, cfg: MondayConfig): Promise<Sou
       repoUrl: cfg.repoColumnId ? columnText(columns, cfg.repoColumnId) ?? null : null,
     })
   }
-  return result
+  return (opts.keep ? result.filter(opts.keep) : result).slice(0, opts.limit)
 }
 
 async function writeMondayStatus(

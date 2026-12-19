@@ -2,13 +2,14 @@
 // Job specification: triggers and steps, and their validation.
 //
 // A job is a trigger plus an ordered list of steps. Each step is one of:
-//   action    – a deterministic operation (http / ssh / imap / factory / azure-boards / teams)
+//   action    – a deterministic operation (http / ssh / imap / factory, or one that uses an integration: ACTION_TYPES)
 //   agent     – a coding agent in a container (executor arrives in M3)
 //   approval  – pause the run until a person approves or denies
 // `when` decides whether a step runs, relative to the outcome of the last step
 // that actually ran: on_success (default), on_failure, or always.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { parseGithubRepo } from '../integrations/github.js'
 import { CronExpressionParser } from 'cron-parser'
 import { AGENT_IDS, type AgentId } from '../integrations/catalog.js'
 import type { Role } from '../repos/identity.js'
@@ -107,6 +108,16 @@ export type ActionConfig =
     }
   | { type: 'azure-boards'; project: string; query?: string; limit?: number }
   | { type: 'teams'; message: string; title?: string }
+  | { type: 'jira'; jql: string; limit?: number }
+  /** `states`: keep only items in one of these statuses (any case). */
+  | { type: 'linear'; teamKey: string; labels?: string[]; states?: string[]; limit?: number }
+  /** Open issues when `states` is not given. */
+  | { type: 'github-issues'; repoUrl: string; labels?: string[]; states?: string[]; limit?: number }
+  | { type: 'monday'; boardId: string; statusColumnId: string; groupId?: string; states?: string[]; limit?: number }
+  | { type: 'slack'; channel: string; message: string }
+
+/** Every action type, in the order error messages list them. */
+export const ACTION_TYPES = ['http', 'ssh', 'imap', 'factory', 'azure-boards', 'jira', 'linear', 'github-issues', 'monday', 'slack', 'teams'] as const satisfies readonly ActionConfig['type'][]
 
 /** A field an agent returns, written to `$ROUTINI_OUT_FILE` as one JSON object. */
 export interface ReturnField {
@@ -215,6 +226,14 @@ const int = (v: unknown, path: string, min: number, max: number): number | undef
   if (v === undefined) return undefined
   if (typeof v !== 'number' || !Number.isInteger(v) || v < min || v > max) return fail(`${path} must be an integer between ${min} and ${max}`)
   return v
+}
+
+/** An optional list of up to 20 short strings (labels, statuses). */
+const strList = (v: unknown, path: string): string[] | undefined => {
+  if (v === undefined) return undefined
+  if (!Array.isArray(v) || v.length > 20) return fail(`${path} must be a list of at most 20 strings`)
+  const list = v.map((x, i) => str(x, `${path}[${i}]`, 60)!.trim())
+  return list.length ? list : undefined
 }
 
 /** A header naming credentials holds only literal text and `{{credentials.<key>}}` of keys a job may read. */
@@ -452,8 +471,38 @@ function parseAction(c: Record<string, unknown>, p: string): ActionConfig {
         message: str(c['message'], `${p}.message`, 20_000)!,
         title: str(c['title'], `${p}.title`, 200, { optional: true }),
       }
+    case 'jira':
+      return { type: 'jira', jql: str(c['jql'], `${p}.jql`, 2000)!, limit: int(c['limit'], `${p}.limit`, 1, 200) }
+    case 'linear': {
+      const teamKey = str(c['teamKey'], `${p}.teamKey`, 10)!
+      if (!/^[A-Z][A-Z0-9]*$/.test(teamKey)) fail(`${p}.teamKey must be a Linear team key, such as ENG`)
+      return { type: 'linear', teamKey, labels: strList(c['labels'], `${p}.labels`), states: strList(c['states'], `${p}.states`), limit: int(c['limit'], `${p}.limit`, 1, 200) }
+    }
+    case 'github-issues': {
+      const repoUrl = str(c['repoUrl'], `${p}.repoUrl`, 500)!
+      if (!repoUrl.startsWith('https://') || !parseGithubRepo(repoUrl)) fail(`${p}.repoUrl must be a https://github.com/<owner>/<repo> URL`)
+      return { type: 'github-issues', repoUrl, labels: strList(c['labels'], `${p}.labels`), states: strList(c['states'], `${p}.states`), limit: int(c['limit'], `${p}.limit`, 1, 200) }
+    }
+    case 'monday': {
+      const boardId = str(c['boardId'], `${p}.boardId`, 32)!
+      if (!/^[0-9]+$/.test(boardId)) fail(`${p}.boardId must be the board's number`)
+      return {
+        type: 'monday',
+        boardId,
+        statusColumnId: str(c['statusColumnId'], `${p}.statusColumnId`, 200)!,
+        groupId: str(c['groupId'], `${p}.groupId`, 200, { optional: true }),
+        states: strList(c['states'], `${p}.states`),
+        limit: int(c['limit'], `${p}.limit`, 1, 200),
+      }
+    }
+    case 'slack': {
+      const channel = str(c['channel'], `${p}.channel`, 81)!
+      // An id (C0123456789) or a name; names may be in any script, but never hold these.
+      if (!/^#?[^\s#@,:<>&"'`\x00-\x1f\x7f]+$/.test(channel)) fail(`${p}.channel must be a Slack channel ID or name, such as C0123456789 or #ops`)
+      return { type: 'slack', channel, message: str(c['message'], `${p}.message`, 20_000)! }
+    }
     default:
-      return fail(`${p}.type must be one of: http, ssh, imap, factory, azure-boards, teams`)
+      return fail(`${p}.type must be one of: ${ACTION_TYPES.join(', ')}`)
   }
 }
 

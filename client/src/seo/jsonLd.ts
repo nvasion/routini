@@ -3,7 +3,7 @@
 // structured data can never drift apart.
 
 import { FAQ, PRICING_FAQ } from '../pages/public/content'
-import { pageMeta, site } from './pageMeta'
+import { pageMeta, site, tryPageMeta } from './pageMeta'
 
 const HTML_TAG = /<[^>]*>/g
 
@@ -68,6 +68,10 @@ export function jsonLdForRoute(path: string): Array<Record<string, unknown>> {
     case '/terms':
       return [breadcrumbs(path, pageMeta(path).title)]
     default:
+      if (path === '/docs/integrations' || path.startsWith('/docs/integrations/')) {
+        const meta = tryPageMeta(path)
+        return meta ? [breadcrumbs(path, meta.title)] : []
+      }
       return []
   }
 }

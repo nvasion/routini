@@ -11,9 +11,11 @@ import { AuthProvider } from './lib/auth'
 import { ThemeProvider } from './lib/theme'
 import { LandingPage } from './pages/public/LandingPage'
 import { HowItWorksPage } from './pages/public/HowItWorksPage'
+import { GuidePage, IntegrationsIndexPage } from './pages/public/IntegrationDocsPage'
 import { PricingPage } from './pages/public/PricingPage'
 import { PrivacyPage, TermsPage } from './pages/public/LegalPage'
 import { NotFoundPage } from './pages/public/NotFoundPage'
+import { guidePath, GUIDES } from './guides/guides'
 import { prerenderableRoutes as metaPrerenderableRoutes } from './seo/pageMeta'
 
 // Re-exported so scripts/prerender.mjs — a plain Node script that cannot
@@ -28,6 +30,8 @@ const PAGES: Record<string, () => ReactElement> = {
   '/pricing': () => <PricingPage />,
   '/privacy': () => <PrivacyPage />,
   '/terms': () => <TermsPage />,
+  '/docs/integrations': () => <IntegrationsIndexPage />,
+  ...Object.fromEntries(GUIDES.map((g) => [guidePath(g.id), () => <GuidePage id={g.id} />])),
 }
 
 /** Every route pageMeta.json marks index:true — the single source of truth, re-exported for prerender.mjs. */

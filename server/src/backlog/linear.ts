@@ -10,7 +10,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { SpecError } from '../engine/spec.js'
-import type { AdapterCtx, SourceAdapter, SourceItem, StatusWrite } from './types.js'
+import { MAX_PAGES, type AdapterCtx, type FetchOptions, type SourceAdapter, type SourceItem, type StatusWrite } from './types.js'
 
 const LINEAR_API_URL = 'https://api.linear.app/graphql'
 const MAX_ITEMS = 500
@@ -90,6 +90,7 @@ const ISSUES_QUERY = `
     issues(filter: $filter, first: ${PAGE_SIZE}, after: $after) {
       nodes {
         id
+        identifier
         title
         description
         url
@@ -125,7 +126,8 @@ function issueFilter(cfg: LinearConfig): Record<string, unknown> {
   return filter
 }
 
-async function fetchLinearItems(ctx: AdapterCtx, cfg: LinearConfig): Promise<SourceItem[]> {
+async function fetchLinearItems(ctx: AdapterCtx, cfg: LinearConfig, opts: FetchOptions = {}): Promise<SourceItem[]> {
+  const limit = Math.min(opts.limit ?? MAX_ITEMS, MAX_ITEMS)
   const creds = await ctx.credentials('linear')
   const apiKey = creds['apiKey'] ?? ''
   const filter = issueFilter(cfg)
@@ -133,7 +135,7 @@ async function fetchLinearItems(ctx: AdapterCtx, cfg: LinearConfig): Promise<Sou
 
   const result: SourceItem[] = []
   let after: string | undefined
-  for (;;) {
+  for (let page = 1; ; page++) {
     const data = await linearRequest(ctx, apiKey, ISSUES_QUERY, { filter, after: after ?? null })
     const issues = data['issues']
     const nodes = isObj(issues) && Array.isArray(issues['nodes']) ? issues['nodes'] : []
@@ -144,22 +146,25 @@ async function fetchLinearItems(ctx: AdapterCtx, cfg: LinearConfig): Promise<Sou
       if (requiredLabels.length > 0 && !hasAllLabels(labels, requiredLabels)) continue
 
       const state = raw['state']
-      result.push({
+      const item: SourceItem = {
         externalId: raw['id'],
+        ...(typeof raw['identifier'] === 'string' ? { key: raw['identifier'] } : {}),
         title: typeof raw['title'] === 'string' ? raw['title'] : '',
         body: typeof raw['description'] === 'string' ? raw['description'] : '',
         url: typeof raw['url'] === 'string' ? raw['url'] : null,
         state: isObj(state) && typeof state['name'] === 'string' ? state['name'] : '',
         labels,
         position: result.length,
-      })
-      if (result.length >= MAX_ITEMS) return result
+      }
+      if (opts.keep && !opts.keep(item)) continue
+      result.push(item)
+      if (result.length >= limit) return result
     }
 
     const pageInfo = isObj(issues) ? issues['pageInfo'] : undefined
     const hasNextPage = isObj(pageInfo) && pageInfo['hasNextPage'] === true
     const endCursor = isObj(pageInfo) && typeof pageInfo['endCursor'] === 'string' ? pageInfo['endCursor'] : undefined
-    if (!hasNextPage || !endCursor) return result
+    if (!hasNextPage || !endCursor || (opts.limit !== undefined && page >= MAX_PAGES)) return result
     after = endCursor
   }
 }

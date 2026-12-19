@@ -189,6 +189,11 @@ export type ActionConfig =
     }
   | { type: 'azure-boards'; project: string; query?: string; limit?: number }
   | { type: 'teams'; message: string; title?: string }
+  | { type: 'jira'; jql: string; limit?: number }
+  | { type: 'linear'; teamKey: string; labels?: string[]; states?: string[]; limit?: number }
+  | { type: 'github-issues'; repoUrl: string; labels?: string[]; states?: string[]; limit?: number }
+  | { type: 'monday'; boardId: string; statusColumnId: string; groupId?: string; states?: string[]; limit?: number }
+  | { type: 'slack'; channel: string; message: string }
 
 /** Every member of the ActionConfig union's `type` field. */
 export type ActionType = ActionConfig['type']

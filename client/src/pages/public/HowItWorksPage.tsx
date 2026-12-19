@@ -52,6 +52,11 @@ export function HowItWorksPage() {
                   ))}
                 </ul>
               )}
+              {s.link && (
+                <p>
+                  <Link to={s.link.to}>{s.link.label}</Link>
+                </p>
+              )}
               {s.shot && <Shot name={s.shot.name} alt={s.shot.alt} path={s.shot.path} />}
             </section>
           ))}

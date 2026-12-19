@@ -6,7 +6,15 @@ import { describeTrigger, relativeTime } from '../lib/format'
 import { useApi } from '../lib/hooks'
 import type { Job } from '../lib/types'
 import { useOrg } from '../shell/OrgContext'
+import { integrationTemplateId } from './integrationTemplates'
 import { PLAN_BUILD_SHIP_TEMPLATE } from './jobForm'
+
+const TEMPLATES = [
+  { id: PLAN_BUILD_SHIP_TEMPLATE, name: 'Plan, build, ship', what: 'A read-only plan step picks who builds, then an agent builds and opens a PR.' },
+  { id: integrationTemplateId('jira'), name: 'Jira bugs to Slack', what: 'Reads the issues a JQL query matches and posts them to a channel every weekday.' },
+  { id: integrationTemplateId('github'), name: 'GitHub bugs to Slack', what: 'Reads a repository’s open issues and posts them to a channel every weekday.' },
+  { id: integrationTemplateId('slack'), name: 'Health check with a Slack alert', what: 'Checks a URL every 15 minutes and tells a channel when it fails.' },
+]
 
 export function JobsPage() {
   const org = useOrg()
@@ -36,10 +44,12 @@ export function JobsPage() {
             <details style={{ position: 'relative' }}>
               <summary className="btn">New from template</summary>
               <div className="card" role="menu" style={{ position: 'absolute', right: 0, marginTop: 4, zIndex: 10, width: 'min(300px, calc(100vw - 32px))', padding: 6 }}>
-                <Link role="menuitem" className="btn" style={{ width: '100%', justifyContent: 'flex-start', flexDirection: 'column', alignItems: 'flex-start', height: 'auto', padding: '8px 10px', border: 0, whiteSpace: 'normal', textAlign: 'left' }} to={org.path(`/jobs/new?template=${PLAN_BUILD_SHIP_TEMPLATE}`)}>
-                  <span>Plan, build, ship</span>
-                  <span className="hint">A read-only plan step picks who builds, then an agent builds and opens a PR.</span>
-                </Link>
+                {TEMPLATES.map((t) => (
+                  <Link key={t.id} role="menuitem" className="btn" style={{ width: '100%', justifyContent: 'flex-start', flexDirection: 'column', alignItems: 'flex-start', height: 'auto', padding: '8px 10px', border: 0, whiteSpace: 'normal', textAlign: 'left' }} to={org.path(`/jobs/new?template=${t.id}`)}>
+                    <span>{t.name}</span>
+                    <span className="hint">{t.what}</span>
+                  </Link>
+                ))}
               </div>
             </details>
           </div>
