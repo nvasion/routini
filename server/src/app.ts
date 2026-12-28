@@ -29,6 +29,7 @@ import { agentExportRouter } from './routes/agentExport.js'
 import { mcpRouter as routiniMcpRouter } from './mcp/server.js'
 import { identitiesRouter, oidcRouter } from './http/oidc.js'
 import { accountRouter } from './http/account.js'
+import { readyHandler } from './http/ready.js'
 import type { ProviderTestContext } from './integrations/providers.js'
 
 export interface AppOptions {
@@ -83,6 +84,9 @@ export function createApp(ctx: AppContext, opts: AppOptions = {}): Express {
       skip: () => ctx.config.env === 'test',
     }),
   )
+
+  // After the rate limit: anyone may call it, and each call runs a query.
+  app.get('/api/ready', readyHandler(ctx))
 
   const auth = createAuth(ctx)
   // The terminal WebSocket (http/terminal.ts) authenticates upgrades with the same session logic.
