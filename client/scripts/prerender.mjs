@@ -15,6 +15,10 @@
 //                            redirect a crawler away from the 404 status.
 //   - dist/sitemap.xml       every indexed route, absolute, with its
 //                            changefreq and priority.
+//   - dist/llms.txt          a short map of the site for AI agents
+//                            (llmstxt.org), from the same metadata and guides.
+//   - dist/docs/integrations/<id>.md
+//                            each setup guide as Markdown; llms.txt links these.
 //
 // Every string substitution below uses a FUNCTION replacer (never a bare
 // replacement string), because String.prototype.replace treats sequences
@@ -119,6 +123,28 @@ export function buildSitemap(origin, entries) {
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`
 }
 
+/**
+ * llms.txt: every indexed route once. Setup guides link their Markdown copy, under
+ * the same groups as /docs/integrations; a route nothing else claims is Optional.
+ */
+export function buildLlmsTxt({ site, entries, guides, groups, guidePath }) {
+  const link = (title, url, text) => `- [${title}](${site.origin}${url}): ${text}`
+  const page = ({ path: p, meta }) => link(meta.title.replace(/ - Routini$/, () => ''), p, meta.description)
+  const guidePaths = new Set(guides.map((g) => guidePath(g.id)))
+  const isMain = (p) => ['/how-it-works', '/pricing', '/docs/integrations'].includes(p)
+  const rest = entries.filter((e) => e.path !== '/' && !guidePaths.has(e.path))
+  const sections = [
+    ['Product', rest.filter((e) => isMain(e.path)).map(page)],
+    ...groups.map((group) => [
+      `Setup guides: ${group.title}`,
+      guides.filter((g) => g.group === group.id).map((g) => link(g.name, `${guidePath(g.id)}.md`, g.lead)),
+    ]),
+    ['Optional', rest.filter((e) => !isMain(e.path)).map(page)],
+  ]
+  const home = entries.find((e) => e.path === '/')
+  return `# ${site.name}\n\n> ${home.meta.description}\n\n${sections.map(([title, items]) => `## ${title}\n\n${items.join('\n')}\n`).join('\n')}`
+}
+
 /** Where a route's prerendered file lives under dist/. "/" is dist/index.html itself. */
 function outputPathFor(routePath) {
   if (routePath === '/') return path.join(DIST, 'index.html')
@@ -132,7 +158,7 @@ async function main() {
   await writeFile(path.join(DIST, 'spa.html'), addRobotsNoIndex(template), 'utf8')
 
   const ssr = await import(pathToFileUrl(SSR_ENTRY))
-  const { prerenderableRoutes, renderRoute, renderNotFound, pageMeta, jsonLdForRoute, site } = ssr
+  const { prerenderableRoutes, renderRoute, renderNotFound, pageMeta, jsonLdForRoute, site, GUIDES, GUIDE_GROUPS, guidePath, guideMarkdown } = ssr
 
   const entries = []
   for (const routePath of prerenderableRoutes) {
@@ -159,7 +185,10 @@ async function main() {
 
   await writeFile(path.join(DIST, 'sitemap.xml'), buildSitemap(site.origin, entries), 'utf8')
 
-  console.log(`prerendered ${entries.length} route(s), spa.html, 404.html and sitemap.xml`)
+  for (const guide of GUIDES) await writeFile(path.join(DIST, `${guidePath(guide.id)}.md`), guideMarkdown(guide), 'utf8')
+  await writeFile(path.join(DIST, 'llms.txt'), buildLlmsTxt({ site, entries, guides: GUIDES, groups: GUIDE_GROUPS, guidePath }), 'utf8')
+
+  console.log(`prerendered ${entries.length} route(s), spa.html, 404.html, sitemap.xml, llms.txt and ${GUIDES.length} Markdown guides`)
 }
 
 function pathToFileUrl(p) {

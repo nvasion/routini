@@ -3,8 +3,8 @@
 // Vite/React pipeline it uses for every other test).
 
 import { describe, expect, it } from 'vitest'
-import { prerenderableRoutes, renderRoute } from '../src/entry-server'
-import { addRobotsNoIndex, buildSitemap, escapeHtml, injectRouteHead, stripModuleScripts, stripSeoTags } from './prerender.mjs'
+import { GUIDE_GROUPS, guideMarkdown, guidePath, GUIDES, pageMeta, prerenderableRoutes, renderRoute, site } from '../src/entry-server'
+import { addRobotsNoIndex, buildLlmsTxt, buildSitemap, escapeHtml, injectRouteHead, stripModuleScripts, stripSeoTags } from './prerender.mjs'
 
 const TEMPLATE = `<!DOCTYPE html>
 <html lang="en">
@@ -153,5 +153,41 @@ describe('renderRoute (entry-server)', () => {
 
   it('returns null for a route with no page', () => {
     expect(renderRoute('/does-not-exist')).toBeNull()
+  })
+})
+
+describe('buildLlmsTxt', () => {
+  const entries = prerenderableRoutes.map((path) => ({ path, meta: pageMeta(path) }))
+  const txt = buildLlmsTxt({ site, entries, guides: GUIDES, groups: GUIDE_GROUPS, guidePath })
+
+  it('starts with the name and a one-paragraph summary', () => {
+    expect(txt.startsWith(`# Routini\n\n> ${pageMeta('/').description}\n\n## Product\n`)).toBe(true)
+  })
+
+  it('links every indexed page exactly once, guides as Markdown', () => {
+    const guides = new Set(GUIDES.map((g) => guidePath(g.id)))
+    for (const path of prerenderableRoutes.filter((p) => p !== '/')) {
+      const url = `${site.origin}${path}${guides.has(path) ? '.md' : ''}`
+      expect(txt.split(`](${url}):`), url).toHaveLength(2)
+    }
+  })
+})
+
+describe('guideMarkdown', () => {
+  // The Markdown is a second rendering of the guide, so hold it to the page's text.
+  it('says everything the guide page says', () => {
+    const plain = (s) => s.replace(/\s+/g, ' ')
+    for (const g of GUIDES) {
+      const md = plain(guideMarkdown(g))
+      const texts = [
+        g.lead, ...g.unlocks, g.before, g.link.url, ...g.steps, g.test,
+        ...(g.permissions ?? []).flatMap((p) => [p.to, p.pick]),
+        ...g.fields.flatMap((f) => [f.label, f.enter]),
+        ...(g.use?.steps ?? []), g.use?.code,
+        ...(g.problems ?? []).flatMap((p) => [p.says, p.fix]),
+      ].filter(Boolean)
+      for (const text of texts) expect(md, `${g.id}: ${text}`).toContain(plain(text))
+      expect(md, g.id).not.toMatch(/undefined|\[object/)
+    }
   })
 })

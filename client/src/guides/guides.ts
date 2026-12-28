@@ -488,4 +488,7 @@ export function getGuide(id: string): Guide | undefined {
   return GUIDES.find((g) => g.id === id)
 }
 
+/** What the guide has you fetch from the other product. */
+export const credentialNoun = (g: Guide) => (g.id === 'teams' ? 'webhook address' : g.id === 'datadog' ? 'keys' : 'token')
+
 export const guidePath = (id: string) => `/docs/integrations/${id}`

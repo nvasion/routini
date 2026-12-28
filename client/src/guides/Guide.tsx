@@ -4,7 +4,7 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { Icon } from '../components/ui'
-import { guidePath, type Guide } from './guides'
+import { credentialNoun, guidePath, type Guide } from './guides'
 
 /** Text with its {{template}} parts set in the code face. */
 function Text({ children }: { children: string }) {
@@ -29,7 +29,7 @@ export function GuideBody({ guide: g, level = 2, children }: { guide: Guide; lev
       </section>
 
       <section>
-        <H>Get the {g.id === 'teams' ? 'webhook address' : g.id === 'datadog' ? 'keys' : 'token'}</H>
+        <H>Get the {credentialNoun(g)}</H>
         {g.before && <p>{g.before}</p>}
         <a className="btn" href={g.link.url} target="_blank" rel="noreferrer">
           {g.link.label} <Icon name="external" size={14} />

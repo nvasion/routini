@@ -317,7 +317,10 @@ metadata, Open Graph/Twitter tags and JSON-LD baked in, writes `dist/
 404.html` (noindex, no app scripts, so a crawler gets a real 404 instead of
 the SPA redirecting it), `dist/spa.html` (the noindex fallback shell for
 `/app`, `/o/*`, `/login` and the other routes that never prerender), and
-`dist/sitemap.xml`. `client/Dockerfile` runs this build and copies only
+`dist/sitemap.xml`. For AI agents it also writes `dist/llms.txt`, a map of the
+site, and each setup guide as Markdown (`/docs/integrations/<id>.md`), both from
+`pageMeta.json` and `src/guides/guides.ts`, so a new guide needs no extra step.
+`client/Dockerfile` runs this build and copies only
 `dist/` into nginx; `client/nginx.conf` and `client/nginx.platform.conf`
 route app paths to `spa.html`, everything else to its prerendered file, and
 404s to `404.html`.
