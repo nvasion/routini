@@ -23,6 +23,8 @@ import { prerenderableRoutes as metaPrerenderableRoutes } from './seo/pageMeta'
 // compiled SSR bundle, the same source every page itself reads from.
 export { pageMeta, tryPageMeta, site, canonicalUrl, absoluteImageUrl } from './seo/pageMeta'
 export { jsonLdForRoute } from './seo/jsonLd'
+export { GUIDES, GUIDE_GROUPS, guidePath } from './guides/guides'
+export { guideMarkdown } from './guides/markdown'
 
 const PAGES: Record<string, () => ReactElement> = {
   '/': () => <LandingPage />,

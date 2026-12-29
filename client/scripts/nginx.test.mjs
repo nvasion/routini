@@ -24,6 +24,11 @@ describe.each(['nginx.conf', 'nginx.platform.conf'])('%s', (file) => {
     expect(conf).toMatch(/location = \/manifest\.webmanifest \{[^}]*types \{ \}[^}]*default_type application\/manifest\+json;/)
   })
 
+  it('serves llms.txt and the Markdown guides as UTF-8 text', () => {
+    expect(conf).toMatch(/location = \/llms\.txt \{[^}]*charset utf-8;/)
+    expect(conf).toMatch(/\\\.md\$ \{\s*types \{ \}\s*default_type "text\/markdown; charset=utf-8";/)
+  })
+
   it('keeps redirects relative behind the TLS proxy', () => {
     expect(conf).toMatch(/absolute_redirect off;/)
   })
